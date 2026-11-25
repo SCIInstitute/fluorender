@@ -67,7 +67,7 @@ namespace flrd
 
 	private:
 		std::shared_ptr<ViewRenderContext> context_;
-		RenderView* view_ = nullptr;
+		std::weak_ptr<RenderView> view_;
 
 		//members from render view
 		bool m_force_clear = false;
@@ -86,6 +86,30 @@ namespace flrd
 		//pre draw and post draw actions
 		void PreDraw();
 		void PostDraw();
+		//draw data
+		void DrawData();		//draw volumes only
+		void DrawDataPeel();	//draw volumes and meshes with depth peeling
+
+		//draw view parts
+		void DrawGradBg();
+		void DrawGrid();
+		void DrawClippingPlanes(flvr::FaceWinding face_winding);
+		void DrawCamCtr();
+		void DrawLegend();
+		void DrawScaleBar();
+		void DrawColormap();
+		void DrawCropFrame();
+		void DrawInfo(int nx, int ny, bool intactive);
+
+		//painting
+		void DrawBrushOutlines();
+		void DrawBrushCircles(
+			double cx, double cy,
+			double r1, double r2,
+			fluo::Color& color,
+			glm::mat4& matrix);
+		void GenerateBrushStrokes();
+		void DrawBrushStrokes();
 
 		//start loop update
 		void StartLoopUpdate();
@@ -93,6 +117,22 @@ namespace flrd
 
 		//sort bricks after view change
 		void SetSortBricks();
+
+		//buffers
+		void PrepareStereoFramebuffer();
+		//framebuffer for final output including vr and lg
+		void BindViewBaseFramebuffer();
+		void ClearViewBaseFramebuffer();
+		//vr buffers
+		void DrawHologramFramebuffer();
+
+		//transform
+		void HandleProjection(int nx, int ny, bool vr = false);
+		void HandleCamera(bool vr = false);
+
+		//reset enlargement for capture
+		void ResetEnlarge();
+
 	};
 }
 

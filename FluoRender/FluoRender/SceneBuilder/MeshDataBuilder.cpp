@@ -33,14 +33,15 @@ DEALINGS IN THE SOFTWARE.
 
 void MeshDataBuilder::build()
 {
-	if (!view_)
+	auto view = view_.lock();
+	if (!view)
 		return;
 
-	if (!view_->GetMeshListDirty())
+	if (!view->GetMeshListDirty())
 		return;
 
-	auto mesh_list = view_->GetMeshList();
-	auto layer_list = view_->GetLayerList();
+	auto mesh_list = view->GetMeshList();
+	auto layer_list = view->GetLayerList();
 	mesh_list.clear();
 
 	for (auto& it : layer_list)
@@ -71,5 +72,5 @@ void MeshDataBuilder::build()
 		break;
 		}
 	}
-	view_->SetMeshListDirty(false);
+	view->SetMeshListDirty(false);
 }

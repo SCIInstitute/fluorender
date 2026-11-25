@@ -33,7 +33,7 @@ DEALINGS IN THE SOFTWARE.
 class MeshDataBuilder : public TreeLayerBuilder
 {
 public:
-	MeshDataBuilder(RenderView* view) :
+	MeshDataBuilder(const std::shared_ptr<RenderView>& view) :
 		TreeLayerBuilder(view)
 	{
 	}

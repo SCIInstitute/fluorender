@@ -36,6 +36,10 @@ DEALINGS IN THE SOFTWARE.
 #include <SettingDlgAgent.h>
 #include <MeshDataBuilder.h>
 #include <GlobalStates.h>
+#include <Framebuffer.h>
+#include <BaseXrRenderer.h>
+#include <ShaderProgram.h>
+#include <CurrentObjects.h>
 
 using namespace flrd;
 
@@ -44,7 +48,7 @@ void ViewRenderer::render()
 	auto view = context_->view.lock();
 	if (!view)
 		return;
-	view_ = view.get();
+	view_ = view;
 
 	m_force_clear = context_->clearFramebuffer;
 	m_interactive = context_->interactive;
@@ -63,8 +67,9 @@ bool ViewRenderer::Draw()
 
 	bool swap = false;
 
+	auto view = view_.lock();
 	flvr::RenderSystem::InitViewRenderer();
-	view_->Init();
+	view->Init();
 
 	switch (glbin_settings.m_hologram_mode)
 	{
@@ -74,7 +79,7 @@ bool ViewRenderer::Draw()
 		flvr::RenderSystem::InitOpenXR();
 		if (flvr::RenderSystem::openxr_initialized_)
 		{
-			view_->SetPersp(true);// always use perspective for xr
+			view->SetPersp(true);// always use perspective for xr
 		}
 		else
 		{
@@ -90,17 +95,17 @@ bool ViewRenderer::Draw()
 	}
 
 	if (m_resizing)
-		view_->m_retain_finalbuffer = false;
+		view->m_retain_finalbuffer = false;
 
 	int nx, ny;
-	view_->GetRenderSize(nx, ny);
+	view->GetRenderSize(nx, ny);
 
-	MeshDataBuilder mesh_builder(view_);
+	MeshDataBuilder mesh_builder(view);
 	mesh_builder.build();
 	
 	if (glbin_states.QuerySelection())
 		m_draw_type = 1;
-	else if (view_->GetMeshList().size() > 0)
+	else if (view->GetMeshList().size() > 0)
 		m_draw_type = 2;
 	else
 		m_draw_type = 1;
@@ -122,10 +127,10 @@ bool ViewRenderer::Draw()
 	if (glbin_settings.m_grad_bg)
 		DrawGradBg();
 
-	if (!m_draw_all)
+	if (!view->GetDrawAll())
 		return true;
 
-	m_mv_mat = GetDrawMat();
+	view->SetModelView(view->GetDrawMat());
 
 	if (glbin_settings.m_test_wiref)
 		DrawGrid();
@@ -146,10 +151,10 @@ bool ViewRenderer::Draw()
 	if (glbin_states.m_clip_display)
 		DrawClippingPlanes(flvr::FaceWinding::Front);
 
-	if (m_draw_camctr)
+	if (view->GetDrawCameraCenter())
 		DrawCamCtr();
 
-	if (m_draw_legend)
+	if (view->GetDrawLegend())
 		DrawLegend();
 
 	DrawScaleBar();
@@ -159,52 +164,59 @@ bool ViewRenderer::Draw()
 	PostDraw();
 
 	//draw frame after capture
-	if (m_draw_frame)
-		DrawFrame();
+	if (view->GetDrawCropFrame())
+		DrawCropFrame();
 
 	//draw info
-	if (m_draw_info & INFO_DISP)
+	if (view->m_draw_info & INFO_DISP)
 		DrawInfo(nx, ny, m_interactive);
 
-	if (m_int_mode == InteractiveMode::BrushSelect ||
-		m_int_mode == InteractiveMode::BrushRuler)  //painting mode
+	InteractiveMode int_mode = view->GetInteractiveMode();
+	if (int_mode == InteractiveMode::BrushSelect ||
+		int_mode == InteractiveMode::BrushRuler)  //painting mode
 	{
-		if (m_draw_brush)
+		if (view->GetDrawBrush())
 		{
 			DrawBrushOutlines();
 		}
-		if (m_paint_enable)
+		if (view->GetPaintEnabled())
 		{
 			//paiting mode
 			//for volume segmentation
 			GenerateBrushStrokes();
 		}
-		if (m_paint_enable && m_paint_display)
+		if (view->GetPaintEnabled() &&
+			view->GetDrawBrushStrokes())
 		{
 			//show the paint strokes
 			DrawBrushStrokes();
 		}
 	}
 
-	if (m_int_mode == InteractiveMode::BrushSelectUpdate)
-		m_int_mode = InteractiveMode::BrushSelect;
-	if (m_int_mode == InteractiveMode::BrushRulerUpdate)
-		m_int_mode = InteractiveMode::BrushRuler;
+	if (int_mode == InteractiveMode::BrushSelectUpdate)
+		int_mode = InteractiveMode::BrushSelect;
+	if (int_mode == InteractiveMode::BrushRulerUpdate)
+		int_mode = InteractiveMode::BrushRuler;
 
 	//swap
 	if (glbin_settings.m_hologram_mode == 1)
 	{
-		if (m_vr_eye_idx)
+		if (view->GetVrEyeIndex())
 		{
 			DrawHologramFramebuffer();
-			m_vr_eye_idx = 0;
 			swap = true;
 		}
 		else
 		{
-			m_vr_eye_idx = 1;
-			glbin_refresh_scheduler_manager.requestDraw(DrawRequest("VR right refresh", { static_cast<int>(m_id) }));
+			auto canvas_agent = glbin_coordinator.FindRenderCanvasAgent(view);
+			if (canvas_agent)
+				canvas_agent->Update(UpdateRequest(
+					{gstRenderView},
+					canvas_agent,
+					UpdateMode::SenderOnly,
+					"VR right refresh"));
 		}
+		view->SwapVrEyeIndex();
 	}
 	else if (glbin_settings.m_hologram_mode == 2)
 	{
@@ -214,19 +226,28 @@ bool ViewRenderer::Draw()
 	else
 		swap = true;
 
-	glbin.getStopWatch(gstStopWatch)->sample();
+	view->StopWatchSample();
 	m_drawing = false;
 
-	if (m_resize)
-		m_resize = false;
+	view->ResetResizing();
 
-	if (m_enlarge)
+	if (view->GetEnlarge() &&
+		!view->GetKeepEnlarge())
+	{
 		ResetEnlarge();
+		view->ResetEnlarge();
+	}
 
-	if (m_interactive)
+	if (view->GetInteractive())
 	{
 		//the draw request is non interactive, which resets the flag
-		glbin_refresh_scheduler_manager.requestDraw(DrawRequest("Interctive update refresh", { static_cast<int>(m_id) }));
+		auto canvas_agent = glbin_coordinator.FindRenderCanvasAgent(view);
+		if (canvas_agent)
+			canvas_agent->Update(UpdateRequest(
+				{ gstRenderView },
+				canvas_agent,
+				UpdateMode::SenderOnly,
+				"Interctive update refresh"));
 	}
 
 	return swap;
@@ -766,5 +787,1659 @@ void ViewRenderer::PostDraw()
 		m_capture = false;
 		glbin_states.m_capture = false;
 	}
+}
+
+void ViewRenderer::PrepareStereoFramebuffer()
+{
+	int eye_idx = view_->GetVrEyeIndex();
+
+	if (view_->GetUseOpenXr())
+	{
+		if (eye_idx == 0)
+			glbin_xr_renderer->BeginFrame();
+	}
+
+	int nx, ny;
+	view_->GetRenderSize(nx, ny);
+
+	//generate textures & buffer objects
+	//frame buffer for one eye
+	std::string vr_buf_name;
+	if (eye_idx)
+		vr_buf_name = gstRBVrRight;
+	else
+		vr_buf_name = gstRBVrLeft;
+
+	auto vr_buffer = glbin_framebuffer_manager.framebuffer(
+		flvr::FBRole::RenderUChar, nx, ny, vr_buf_name);
+	assert(vr_buffer);
+}
+
+void ViewRenderer::BindViewBaseFramebuffer()
+{
+	//find render view buffer, resize if necessary
+	auto size = GetCanvasSize();
+	auto base_buffer = glbin_framebuffer_manager.framebuffer(
+		flvr::FBRole::RenderColor, size.w(), size.h(), gstRBViewBase);
+	assert(base_buffer);
+	base_buffer->set_blend_enabled_all(true);
+	base_buffer->set_blend_func_all(
+		flvr::BlendFactor::SrcAlpha, flvr::BlendFactor::OneMinusSrcAlpha,
+		flvr::BlendFactor::SrcAlpha, flvr::BlendFactor::OneMinusSrcAlpha);
+	base_buffer->set_clear_color({
+		static_cast<GLfloat>(m_bg_color.r()),
+		static_cast<GLfloat>(m_bg_color.g()),
+		static_cast<GLfloat>(m_bg_color.b()),
+		1.0f });
+
+	if (glbin_settings.m_hologram_mode == 0)
+	{
+		glbin_framebuffer_manager.bind(base_buffer);
+	}
+	else if (glbin_settings.m_hologram_mode == 1)
+	{
+		std::string vr_buf_name;
+		if (m_vr_eye_idx)
+			vr_buf_name = gstRBVrRight;
+		else
+			vr_buf_name = gstRBVrLeft;
+		auto vr_buffer =
+			glbin_framebuffer_manager.framebuffer(vr_buf_name);
+		assert(vr_buffer);
+		glbin_framebuffer_manager.bind(vr_buffer);
+	}
+	else if (glbin_settings.m_hologram_mode == 2)
+	{
+		glbin_framebuffer_manager.bind(base_buffer);
+	}
+}
+
+void ViewRenderer::ClearViewBaseFramebuffer()
+{
+	//find render view buffer, resize if necessary
+	auto base_buffer = glbin_framebuffer_manager.framebuffer(gstRBViewBase);
+	assert(base_buffer);
+	base_buffer->clear_base(true, true);
+
+	if (glbin_settings.m_hologram_mode == 1)
+	{
+		std::string vr_buf_name;
+		if (m_vr_eye_idx)
+			vr_buf_name = gstRBVrRight;
+		else
+			vr_buf_name = gstRBVrLeft;
+		auto vr_buffer =
+			glbin_framebuffer_manager.framebuffer(vr_buf_name);
+		assert(vr_buffer);
+		vr_buffer->clear_base(true, true);
+	}
+	else if (glbin_settings.m_hologram_mode == 2)
+	{
+	}
+}
+
+void ViewRenderer::HandleProjection(int nx, int ny, bool vr)
+{
+	if (ny == 0 || m_aov == 0 || m_scale_factor == 0)
+		return;
+
+	if (m_cam_mode == 0)
+		m_distance = m_radius / tan(d2r(m_aov / 2.0)) / m_scale_factor;
+
+	double aspect = (double)nx / (double)ny;
+	m_ortho_left = -m_radius * aspect / m_scale_factor;
+	m_ortho_right = -m_ortho_left;
+	m_ortho_bottom = -m_radius / m_scale_factor;
+	m_ortho_top = -m_ortho_bottom;
+
+	bool normal_proj = true;
+	if (vr)
+	{
+		if (m_use_openxr)
+		{
+			//get projection matrix
+			m_proj_mat = glbin_xr_renderer->GetProjectionMatrix(m_vr_eye_idx);
+			normal_proj = false;
+		}
+		else if (glbin_settings.m_hologram_mode == 2)
+		{
+			fluo::Vector side = GetSide();
+			glm::vec3 eye, center, up;
+			GetCameraSettings(eye, center, up);
+			glbin_lg_renderer.SetCameraSide(glm::vec3(side.x(), side.y(), side.z()));
+			float dist = static_cast<float>(m_distance);
+			if (m_cam_mode == 1)
+			{
+				if (m_persp)
+					dist = GetDistancePerspFlight();
+				else
+					GetCameraSettingsOrthoFligt(eye, center, dist);
+
+				if (dist < 0.0f)
+					dist = 0.0f;
+			}
+			glbin_lg_renderer.SetCamera(eye, center, up, dist);
+			glbin_lg_renderer.SetProjection(
+				glm::radians(m_aov),
+				aspect,
+				m_near_clip,
+				m_far_clip,
+				m_ortho_left,
+				m_ortho_right,
+				m_ortho_top,
+				m_ortho_bottom);
+			glbin_lg_renderer.HandleProjection(m_persp);
+			m_proj_mat = glbin_lg_renderer.GetProjectionMatrix();
+			normal_proj = false;
+		}
+	}
+
+	if (normal_proj)
+	{
+		if (m_persp)
+		{
+			m_proj_mat = glm::perspective(glm::radians(m_aov), aspect, m_near_clip, m_far_clip);
+		}
+		else
+		{
+			m_proj_mat = glm::ortho(m_ortho_left, m_ortho_right, m_ortho_bottom, m_ortho_top,
+				-m_far_clip / 100.0, m_far_clip);
+		}
+	}
+}
+
+void ViewRenderer::HandleCamera(bool vr)
+{
+	glm::vec3 eye, center, up;
+	GetCameraSettings(eye, center, up);
+
+	bool normal_camera = true;
+	if (vr)
+	{
+		if (m_use_openxr)
+		{
+			if (glbin_settings.m_mv_hmd)
+			{
+				//get tracking pose matrix
+				glm::mat4 mv_hmd = glbin_xr_renderer->GetModelViewMatrix(m_vr_eye_idx);
+				m_mv_mat = glm::lookAt(eye, center, up);
+				m_mv_mat = mv_hmd * m_mv_mat;
+			}
+			else
+			{
+				m_mv_mat = glm::lookAt(eye, center, up);
+			}
+			normal_camera = false;
+		}
+		else if (glbin_settings.m_hologram_mode)
+		{
+			fluo::Vector side = GetSide();
+			if (glbin_settings.m_hologram_mode == 1)
+			{
+				side *= (m_vr_eye_idx ? 1.0 : -1.0) * glbin_settings.m_eye_dist / 2.0;
+				glm::vec3 offset(side.x(), side.y(), side.z());
+				m_mv_mat = glm::lookAt(
+					eye + offset,
+					center + offset,
+					up);
+				normal_camera = false;
+			}
+			else if (glbin_settings.m_hologram_mode == 2)
+			{
+				glbin_lg_renderer.HandleCamera(m_persp);
+				glm::vec3 new_eye, new_center, new_up;
+				glbin_lg_renderer.GetCamera(new_eye, new_center, new_up);
+				m_mv_mat = glm::lookAt(new_eye, new_center, new_up);
+				normal_camera = false;
+			}
+		}
+	}
+
+	if (normal_camera)
+	{
+		m_mv_mat = glm::lookAt(eye, center, up);
+	}
+
+	if (m_lock_cam_object)
+	{
+		//rotate first
+		glm::vec3 v1(0, 0, -1);//initial cam direction
+		glm::mat4 mv_mat = GetDrawMat();
+		glm::vec4 lock_ctr(m_lock_center.x(), m_lock_center.y(), m_lock_center.z(), 1);
+		lock_ctr = mv_mat * lock_ctr;
+		glm::vec3 v2(lock_ctr);
+		v2 = glm::normalize(v2);
+		float c = glm::dot(v1, v2);
+		if (std::abs(std::abs(c) - 1) < fluo::Epsilon())
+			return;
+		glm::vec3 v = glm::cross(v1, v2);
+		glm::mat3 vx(
+			0, -v.z, v.y,
+			v.z, 0, -v.x,
+			-v.y, v.x, 0);
+		glm::mat3 vx2 = vx * vx;
+		glm::mat3 rot3(1);
+		rot3 += vx + vx2 / (1 + c);
+		glm::mat4 rot4(rot3);
+		m_mv_mat = rot4 * glm::lookAt(eye, center, up);
+	}
+}
+
+void ViewRenderer::DrawGradBg()
+{
+	auto base_buffer = glbin_framebuffer_manager.current();
+	assert(base_buffer);
+	flvr::FramebufferStateGuard fbg(*base_buffer);
+	base_buffer->set_depth_test_enabled(false);
+	base_buffer->set_blend_enabled_all(false);
+	base_buffer->apply_state();
+
+	//define colors
+	fluo::Color color1, color2;
+	fluo::HSVColor hsv_color1(m_bg_color);
+	if (hsv_color1.val() > 0.5)
+	{
+		if (hsv_color1.sat() > 0.3)
+		{
+			color1 = fluo::Color(fluo::HSVColor(hsv_color1.hue(),
+				hsv_color1.sat() * 0.1,
+				std::min(hsv_color1.val() + 0.3, 1.0)));
+			color2 = fluo::Color(fluo::HSVColor(hsv_color1.hue(),
+				hsv_color1.sat() * 0.3,
+				std::min(hsv_color1.val() + 0.1, 1.0)));
+		}
+		else
+		{
+			color1 = fluo::Color(fluo::HSVColor(hsv_color1.hue(),
+				hsv_color1.sat() * 0.1,
+				std::max(hsv_color1.val() - 0.6, 0.0)));
+			color2 = fluo::Color(fluo::HSVColor(hsv_color1.hue(),
+				hsv_color1.sat() * 0.3,
+				std::max(hsv_color1.val() - 0.5, 0.0)));
+		}
+	}
+	else
+	{
+		color1 = fluo::Color(fluo::HSVColor(hsv_color1.hue(),
+			hsv_color1.sat() * 0.1,
+			std::min(hsv_color1.val() + 0.7, 1.0)));
+		color2 = fluo::Color(fluo::HSVColor(hsv_color1.hue(),
+			hsv_color1.sat() * 0.3,
+			std::min(hsv_color1.val() + 0.2, 1.0)));
+	}
+
+	//compute horizon
+	glm::mat4 view_mat = glm::inverse(m_mv_mat);
+
+	// Extract camera axes from the view matrix
+	glm::vec3 cam_right = glm::normalize(glm::vec3(view_mat[0])); // X axis
+	glm::vec3 cam_up = glm::normalize(glm::vec3(view_mat[1])); // Y axis
+	glm::vec3 cam_forward = glm::normalize(glm::vec3(view_mat[2])); // Z axis
+
+	//ndc transformation
+	float horizon = 0.3f;
+	float band_width = 0.1f;
+	float r = 3.0f; // radius to fully enclose cube
+	int nx, ny;
+	view_->GetRenderSize(nx, ny);
+	float aspect = static_cast<float>(nx) / static_cast<float>(ny);
+	double v0, v1, v2, v3, vc;//min angle, band 1, band 2, max value
+	auto compute_angle =
+		[&cam_right, &cam_up, &cam_forward,
+		&r, &aspect, &horizon, &band_width]
+		(const glm::vec2& tc)
+		{
+			glm::vec2 ndc = 2.0f * tc - glm::vec2(1.0f);
+			ndc.x *= aspect; // Adjust for aspect ratio
+			ndc.y += r * horizon * 0.2f; // Adjust for horizon
+			glm::vec3 origin = ndc.x * cam_right + ndc.y * cam_up;
+			glm::vec3 dir = -glm::normalize(cam_forward);
+			glm::vec3 hit = origin + r * dir;
+			return glm::degrees(glm::atan(hit.y, glm::length(glm::vec2(hit.x, hit.z))));
+		};
+	v0 = compute_angle(glm::vec2(0.0, 0.0));
+	v1 = compute_angle(glm::vec2(1.0, 0.0));
+	v2 = compute_angle(glm::vec2(1.0, 1.0));
+	v3 = compute_angle(glm::vec2(0.0, 1.0));
+	vc = compute_angle(glm::vec2(0.5, 0.5));
+	double mind = std::min({ v0, v1, v2, v3, vc });
+	double maxd = std::max({ v0, v1, v2, v3, vc });
+	v0 = mind;
+	v1 = mind + (horizon - band_width) * (maxd - mind);
+	v2 = mind + (horizon + band_width) * (maxd - mind);
+	v3 = maxd;
+
+	//set up shader
+	auto shader = glbin_shader_manager.shader(gstImgShader,
+		flvr::ShaderParams::Img(IMG_SHDR_GRADIENT_BACKGROUND, 0));
+	assert(shader);
+	shader->bind();
+
+	shader->setLocalParam(0, m_bg_color.r(), m_bg_color.g(), m_bg_color.b(), 1.0);
+	shader->setLocalParam(1, color1.r(), color1.g(), color1.b(), 1.0);
+	shader->setLocalParam(2, color2.r(), color2.g(), color2.b(), 1.0);
+	shader->setLocalParam(3, v0, v1, v2, v3);
+	shader->setLocalParam(4, cam_right.x, cam_right.y, cam_right.z, r);
+	shader->setLocalParam(5, cam_up.x, cam_up.y, cam_up.z, aspect);
+	shader->setLocalParam(6, cam_forward.x, cam_forward.y, cam_forward.z, horizon);
+
+	//draw
+	DrawViewQuad();
+
+	//restore
+	shader->unbind();
+	//fbg exits
+}
+
+void ViewRenderer::DrawGrid()
+{
+	auto base_buffer = glbin_framebuffer_manager.current();
+	assert(base_buffer);
+	flvr::FramebufferStateGuard fbg(*base_buffer);
+	base_buffer->set_blend_enabled_all(false);
+	base_buffer->set_depth_test_enabled(false);
+	base_buffer->apply_state();
+
+	auto shader = glbin_shader_manager.shader(gstImgShader,
+		flvr::ShaderParams::Img(IMG_SHDR_DRAW_GEOMETRY, 0));
+	assert(shader);
+	shader->bind();
+
+	fluo::Color text_color = GetTextColor();
+	shader->setLocalParam(0, text_color.r(), text_color.g(), text_color.b(), 1.0);
+	glm::mat4 matrix = m_proj_mat * m_mv_mat;
+	shader->setLocalParamMatrix(0, glm::value_ptr(matrix));
+
+	auto va_grid =
+		glbin_vertex_array_manager.vertex_array(flvr::VAType::VA_Grid);
+	assert(va_grid);
+	//set parameters
+	std::vector<std::pair<unsigned int, double>> params;
+	params.push_back(std::pair<unsigned int, double>(0, 5.0));
+	params.push_back(std::pair<unsigned int, double>(1, m_distance));
+	va_grid->set_param(params);
+	va_grid->draw();
+
+	shader->unbind();
+	//fbg exits
+}
+
+void ViewRenderer::DrawClippingPlanes(flvr::FaceWinding face_winding)
+{
+	//get clipping box to render
+	auto view = glbin_current.render_view.lock();
+	if (!view || view.get() != this)
+		return;
+	fluo::ClippingBox cb;
+	fluo::Color color;
+	int type = glbin_current.GetType();
+	switch (type)
+	{
+	case 1://view
+		cb = view->GetClippingBox();
+		color = view->GetColor();
+		break;
+	case 2://volume
+	{
+		auto vd = glbin_current.vol_data.lock();
+		if (vd)
+		{
+			cb = vd->GetClippingBox();
+			color = vd->GetColor();
+		}
+	}
+	break;
+	case 3://mesh
+	{
+		auto md = glbin_current.mesh_data.lock();
+		if (md)
+		{
+			cb = md->GetClippingBox();
+			color = md->GetColor();
+		}
+	}
+	break;
+	default:
+		return;
+	}
+
+	auto base = glbin_renderer_factory.getOrCreate(gstClippingBoxRenderer);
+	auto renderer = std::dynamic_pointer_cast<flrd::ClippingBoxRenderer>(base);
+	if (!renderer)
+		return;
+
+	renderer->setData(cb);
+
+	auto context = std::dynamic_pointer_cast<flrd::ClippingBoxContext>(renderer->getContext());
+	if (context)
+	{
+		context->winding = static_cast<flrd::FaceWinding>(face_winding);
+		context->view = view;
+		context->color = color;
+		renderer->setContext(context);
+	}
+
+	renderer->render();
+}
+
+void ViewRenderer::DrawData()
+{
+	int nx, ny;
+	GetRenderSize(nx, ny);
+
+	auto data_buffer = PrepareDataFramebuffer(nx, ny);
+	assert(data_buffer);
+	data_buffer->set_blend_enabled(0, true);
+	data_buffer->set_blend_func(0,
+		flvr::BlendFactor::SrcAlpha, flvr::BlendFactor::OneMinusSrcAlpha,
+		flvr::BlendFactor::SrcAlpha, flvr::BlendFactor::OneMinusSrcAlpha);
+	data_buffer->set_viewport({ 0, 0, nx, ny });
+	glbin_framebuffer_manager.bind(data_buffer);
+	if (!m_retain_finalbuffer)
+		data_buffer->clear_base(true, false);
+
+	CalcFogRange();
+
+	//draw the volumes
+	DrawVolumes();
+	DrawMesh(0);
+
+	if (glbin_settings.m_test_wiref)
+		DrawBounds();
+
+	if (m_draw_annotdata)
+		DrawAnnots();
+
+	DrawCells();
+
+	DrawTracks();
+
+	DrawRulers();
+
+	//final composition
+	DrawDataFramebuffer();
+}
+
+void ViewRenderer::DrawDataPeel()
+{
+	int nx, ny;
+	GetRenderSize(nx, ny);
+
+	auto data_buffer = PrepareDataFramebuffer(nx, ny);
+	assert(data_buffer);
+	//if (glbin_settings.m_clear_color_bg)
+	//	data_buffer->set_clear_color({
+	//	static_cast<GLfloat>(m_bg_color.r()),
+	//	static_cast<GLfloat>(m_bg_color.g()),
+	//	static_cast<GLfloat>(m_bg_color.b()),
+	//	1.0f });
+	//else
+	//	data_buffer->set_clear_color({ 0.0f, 0.0f, 0.0f, 0.0f });
+	data_buffer->set_clear_depth(1.0);
+	data_buffer->set_blend_enabled(0, true);
+	data_buffer->set_blend_func(0,
+		flvr::BlendFactor::SrcAlpha, flvr::BlendFactor::OneMinusSrcAlpha,
+		flvr::BlendFactor::SrcAlpha, flvr::BlendFactor::OneMinusSrcAlpha);
+	data_buffer->set_viewport({ 0, 0, nx, ny });
+	glbin_framebuffer_manager.bind(data_buffer);
+	if (!m_retain_finalbuffer)
+	{
+		data_buffer->clear_base(true, true);
+		data_buffer->clear_attachment(flvr::AttachmentPoint::Color(1), std::array<float, 1>{ 1.0f }.data());
+	}
+
+	bool use_fog_save = m_use_fog;
+	CalcFogRange();
+
+	m_use_fog = false;
+
+	std::shared_ptr<flvr::Framebuffer> peel_buffer;
+	//draw depth values of each layer into the buffers
+	for (int i = 0; i < glbin_settings.m_peeling_layers; i++)
+	{
+		peel_buffer = glbin_framebuffer_manager.framebuffer(
+			flvr::FBRole::Depth, nx, ny, GetBufferName(gstRBPeel, i));
+		assert(peel_buffer);
+		glbin_framebuffer_manager.bind(peel_buffer);
+
+		peel_buffer->clear_base(false, true);
+
+		if (i == 0)
+		{
+			DrawMesh(0);
+		}
+		else
+		{
+			auto peel_buffer2 =
+				glbin_framebuffer_manager.framebuffer(GetBufferName(gstRBPeel, i - 1));
+			assert(peel_buffer2);
+			peel_buffer2->bind_texture(flvr::AttachmentPoint::Depth(), 15);
+			DrawMesh(1);
+			peel_buffer2->unbind_texture(flvr::AttachmentPoint::Depth());
+		}
+	}
+
+	//change data buffer state
+	data_buffer->set_depth_test_enabled(true);
+	data_buffer->set_depth_func(flvr::DepthFunc::LessEqual);
+	data_buffer->set_blend_enabled(0, true);
+	data_buffer->set_blend_equation(0, flvr::BlendEquation::Add, flvr::BlendEquation::Add);
+	data_buffer->set_blend_func(0,
+		flvr::BlendFactor::SrcAlpha, flvr::BlendFactor::OneMinusSrcAlpha,
+		flvr::BlendFactor::SrcAlpha, flvr::BlendFactor::OneMinusSrcAlpha);
+	glbin_framebuffer_manager.bind(data_buffer);
+
+	//restore fog
+	m_use_fog = use_fog_save;
+	//save framebuffers to unbind
+	std::set<std::shared_ptr<flvr::Framebuffer>> fbs;
+
+	//draw depth peeling
+	for (int i = glbin_settings.m_peeling_layers; i >= 0; i--)
+	{
+		if (i == 0)
+		{
+			//draw volumes before the depth
+			peel_buffer =
+				glbin_framebuffer_manager.framebuffer(GetBufferName(gstRBPeel, 0));
+			assert(peel_buffer);
+			peel_buffer->bind_texture(flvr::AttachmentPoint::Depth(), 15);
+			DrawVolumes(1);
+			peel_buffer->unbind_texture(flvr::AttachmentPoint::Depth());
+		}
+		else
+		{
+			if (glbin_settings.m_peeling_layers == 1)
+			{
+				peel_buffer =
+					glbin_framebuffer_manager.framebuffer(GetBufferName(gstRBPeel, 0));
+				assert(peel_buffer);
+				peel_buffer->bind_texture(flvr::AttachmentPoint::Depth(), 15);
+				fbs.insert(peel_buffer);
+			}
+			else if (glbin_settings.m_peeling_layers == 2)
+			{
+				peel_buffer =
+					glbin_framebuffer_manager.framebuffer(GetBufferName(gstRBPeel, 0));
+				assert(peel_buffer);
+				peel_buffer->bind_texture(flvr::AttachmentPoint::Depth(), 14);
+				fbs.insert(peel_buffer);
+				peel_buffer =
+					glbin_framebuffer_manager.framebuffer(GetBufferName(gstRBPeel, 1));
+				assert(peel_buffer);
+				peel_buffer->bind_texture(flvr::AttachmentPoint::Depth(), 15);
+				fbs.insert(peel_buffer);
+			}
+			else if (glbin_settings.m_peeling_layers > 2)
+			{
+				if (i == glbin_settings.m_peeling_layers)
+				{
+					peel_buffer =
+						glbin_framebuffer_manager.framebuffer(GetBufferName(gstRBPeel, i - 2));
+					assert(peel_buffer);
+					peel_buffer->bind_texture(flvr::AttachmentPoint::Depth(), 14);
+					fbs.insert(peel_buffer);
+					peel_buffer =
+						glbin_framebuffer_manager.framebuffer(GetBufferName(gstRBPeel, i - 1));
+					assert(peel_buffer);
+					peel_buffer->bind_texture(flvr::AttachmentPoint::Depth(), 15);
+					fbs.insert(peel_buffer);
+				}
+				else if (i == 1)
+				{
+					peel_buffer =
+						glbin_framebuffer_manager.framebuffer(GetBufferName(gstRBPeel, 0));
+					assert(peel_buffer);
+					peel_buffer->bind_texture(flvr::AttachmentPoint::Depth(), 14);
+					fbs.insert(peel_buffer);
+					peel_buffer =
+						glbin_framebuffer_manager.framebuffer(GetBufferName(gstRBPeel, 1));
+					assert(peel_buffer);
+					peel_buffer->bind_texture(flvr::AttachmentPoint::Depth(), 15);
+					fbs.insert(peel_buffer);
+				}
+				else
+				{
+					peel_buffer =
+						glbin_framebuffer_manager.framebuffer(GetBufferName(gstRBPeel, i - 2));
+					assert(peel_buffer);
+					peel_buffer->bind_texture(flvr::AttachmentPoint::Depth(), 13);
+					fbs.insert(peel_buffer);
+					peel_buffer =
+						glbin_framebuffer_manager.framebuffer(GetBufferName(gstRBPeel, i - 1));
+					assert(peel_buffer);
+					peel_buffer->bind_texture(flvr::AttachmentPoint::Depth(), 14);
+					fbs.insert(peel_buffer);
+					peel_buffer =
+						glbin_framebuffer_manager.framebuffer(GetBufferName(gstRBPeel, i));
+					assert(peel_buffer);
+					peel_buffer->bind_texture(flvr::AttachmentPoint::Depth(), 15);
+					fbs.insert(peel_buffer);
+				}
+			}
+
+			//draw volumes
+			if (glbin_settings.m_peeling_layers == 1)
+				DrawVolumes(5);//draw volume after 15
+			else if (glbin_settings.m_peeling_layers == 2)
+			{
+				if (i == 2)
+					DrawVolumes(2);//draw volume after 15
+				else if (i == 1)
+					DrawVolumes(4);//draw volume after 14 and before 15
+			}
+			else if (glbin_settings.m_peeling_layers > 2)
+			{
+				if (i == glbin_settings.m_peeling_layers)
+					DrawVolumes(2);//draw volume after 15
+				else if (i == 1)
+					DrawVolumes(4);//draw volume after 14 and before 15
+				else
+					DrawVolumes(3);//draw volume after 14 and before 15
+			}
+
+			//draw mesh
+			if (glbin_settings.m_peeling_layers == 1)
+				DrawMesh(5);//draw mesh at 15
+			else if (glbin_settings.m_peeling_layers == 2)
+			{
+				if (i == 2)
+					DrawMesh(2);//draw mesh after 14
+				else if (i == 1)
+					DrawMesh(4);//draw mesh before 15
+			}
+			else if (glbin_settings.m_peeling_layers > 2)
+			{
+				if (i == glbin_settings.m_peeling_layers)
+					DrawMesh(2);//draw mesh after 14
+				else if (i == 1)
+					DrawMesh(4);//draw mesh before 15
+				else
+					DrawMesh(3);//draw mesh after 13 and before 15
+			}
+
+			for (auto& it : fbs)
+			{
+				if (it)
+					it->unbind_texture(flvr::AttachmentPoint::Depth());
+			}
+		}
+	}
+
+	double dval;
+	DrawOverlayScatteringMesh();
+	if (CheckMeshShadowExist(dval))
+		DrawOverlayShadowMesh(dval);
+	if (CheckMeshOutlineExist())
+		DrawOverlayOutlineMesh();
+
+	if (glbin_settings.m_test_wiref)
+		DrawBounds();
+
+	if (m_draw_annotdata)
+		DrawAnnots();
+
+	DrawCells();
+
+	//traces
+	DrawTracks();
+
+	DrawRulers();
+
+	//final composition
+	DrawDataFramebuffer();
+}
+
+void ViewRenderer::DrawCamCtr()
+{
+	auto base = glbin_renderer_factory.getOrCreate(gstCamCenterRenderer);
+	auto renderer = std::dynamic_pointer_cast<flrd::CamCenterRenderer>(base);
+	if (!renderer)
+		return;
+	auto context = std::dynamic_pointer_cast<flrd::CamCenterContext>(renderer->getContext());
+	if (context)
+	{
+		context->view = glbin_current.render_view;
+		if (m_pin_rot_ctr)
+		{
+			context->style = flrd::CamCenterStyle::Crosshair;
+			context->size = m_scale_factor * 5;
+		}
+		else
+		{
+			context->style = flrd::CamCenterStyle::CenterJack;
+			if (m_camctr_size > 0.0)
+				context->size = m_distance * tan(d2r(m_aov / 2.0)) * m_camctr_size / 10.0;
+			else
+				context->size = std::fabs(m_camctr_size);
+		}
+	}
+	renderer->render();
+}
+
+void ViewRenderer::DrawLegend()
+{
+	float font_height =
+		glbin_text_tex_manager.get_size() + 3.0f;
+
+	int nx, ny;
+	GetRenderSize(nx, ny);
+
+	float xoffset = static_cast<float>(glbin_moviemaker.GetScalebarX());
+	float yoffset = static_cast<float>(glbin_moviemaker.GetScalebarY());
+	if (m_draw_frame)
+	{
+		xoffset += glbin_moviemaker.GetCropX();
+		yoffset += glbin_moviemaker.GetCropY();
+		if (m_scalebar_disp)
+			if (glbin_moviemaker.GetScalebarPos() == 2 ||
+				glbin_moviemaker.GetScalebarPos() == 3)
+				yoffset += font_height * 1.5f;
+	}
+
+	float length = 0;
+	float name_len = 0;
+	float gap_width = font_height * 1.5f;
+	float w = static_cast<float>(glbin_moviemaker.GetCropW());
+	int lines = 0;
+	//first pass
+	for (auto it = m_vd_pop_list.begin(); it != m_vd_pop_list.end(); ++it)
+	{
+		auto vd = it->lock();
+		if (vd && vd->GetLegend())
+		{
+			std::wstring vd_name = vd->GetName();
+			name_len = m_text_renderer->render_text_length(vd_name) + font_height;
+			length += name_len;
+			if (length < float(m_draw_frame ? w : nx) - gap_width)
+			{
+				length += gap_width;
+			}
+			else
+			{
+				length = name_len + gap_width;
+				lines++;
+			}
+		}
+	}
+	for (auto it = m_md_pop_list.begin(); it != m_md_pop_list.end(); ++it)
+	{
+		auto md = it->lock();
+		if (md && md->GetLegend())
+		{
+			std::wstring md_name = md->GetName();
+			name_len = m_text_renderer->render_text_length(md_name) + font_height;
+			length += name_len;
+			if (length < float(m_draw_frame ? w : nx) - gap_width)
+			{
+				length += gap_width;
+			}
+			else
+			{
+				length = name_len + gap_width;
+				lines++;
+			}
+		}
+	}
+
+	//second pass
+	int cur_line = 0;
+	float xpos, ypos;
+	length = 0.0;
+	for (auto it = m_vd_pop_list.begin(); it != m_vd_pop_list.end(); ++it)
+	{
+		auto vd = it->lock();
+		if (vd && vd->GetLegend())
+		{
+			std::wstring vd_name = vd->GetName();
+			xpos = length;
+			name_len = m_text_renderer->render_text_length(vd_name) + font_height;
+			length += name_len;
+			if (length < double(m_draw_frame ? w : nx) - gap_width)
+			{
+				length += gap_width;
+			}
+			else
+			{
+				length = name_len + gap_width;
+				xpos = 0.0;
+				cur_line++;
+			}
+			bool highlighted = false;
+			auto cur_vd = glbin_current.vol_data.lock();
+			if (glbin_current.GetType() == 2 &&
+				cur_vd &&
+				cur_vd->GetName() == vd_name)
+				highlighted = true;
+			xpos += xoffset;
+			ypos = ny - (lines - cur_line + 0.1f) * font_height - yoffset;
+			DrawText(xpos, ypos, nx, ny, vd_name,
+				vd->GetColor(),
+				font_height, highlighted);
+		}
+	}
+	for (auto it = m_md_pop_list.begin(); it != m_md_pop_list.end(); ++it)
+	{
+		auto md = it->lock();
+		if (md && md->GetLegend())
+		{
+			std::wstring md_name = md->GetName();
+			xpos = length;
+			name_len = m_text_renderer->render_text_length(md_name) + font_height;
+			length += name_len;
+			if (length < double(m_draw_frame ? w : nx) - gap_width)
+			{
+				length += gap_width;
+			}
+			else
+			{
+				length = name_len + gap_width;
+				xpos = 0.0;
+				cur_line++;
+			}
+			bool highlighted = false;
+			auto cur_md = glbin_current.mesh_data.lock();
+			if (glbin_current.GetType() == 3 &&
+				md &&
+				md->GetName() == md_name)
+				highlighted = true;
+			xpos += xoffset;
+			ypos = ny - (lines - cur_line + 0.1f) * font_height - yoffset;
+			DrawText(xpos, ypos, nx, ny, md_name,
+				md->GetColor(),
+				font_height, highlighted);
+		}
+	}
+
+	m_sb_height = (lines + 1) * font_height;
+}
+
+void ViewRenderer::DrawScaleBar()
+{
+	if (!m_scalebar_disp)
+		return;
+	auto va_scale_bar =
+		glbin_vertex_array_manager.vertex_array(flvr::VAType::VA_Scale_Bar);
+	assert(va_scale_bar);
+
+	auto base_buffer = glbin_framebuffer_manager.current();
+	assert(base_buffer);
+	flvr::FramebufferStateGuard fbg(*base_buffer);
+	base_buffer->set_blend_enabled_all(false);
+	base_buffer->set_depth_test_enabled(false);
+	base_buffer->apply_state();
+
+	bool draw_text = m_scalebar_disp > 1;
+
+	int nx, ny;
+	GetRenderSize(nx, ny);
+	float sb_x, sb_y, sb_w, sb_h;
+	float sx, sy;
+	sx = static_cast<float>(2.0 / nx);
+	sy = static_cast<float>(2.0 / ny);
+	float px, py, ph;
+	glm::mat4 proj_mat = glm::ortho(0.0f, 1.0f, 0.0f, 1.0f);
+	float len = static_cast<float>(m_sb_length / (m_ortho_right - m_ortho_left));
+	sb_w = len * nx;
+	sb_h = static_cast<float>(glbin_settings.m_line_width * 3);
+	float textlen = m_text_renderer->render_text_length(m_sb_text);
+	fluo::Color text_color = GetTextColor();
+	float font_height = 0;
+	if (draw_text)
+		font_height = static_cast<float>(glbin_text_tex_manager.get_size() + 3.0);
+
+	std::vector<std::pair<unsigned int, double>> params;
+	if (m_draw_frame)
+	{
+		float framex = static_cast<float>(glbin_moviemaker.GetCropX());
+		float framey = static_cast<float>(glbin_moviemaker.GetCropY());
+		float framew = static_cast<float>(glbin_moviemaker.GetCropW());
+		float frameh = static_cast<float>(glbin_moviemaker.GetCropH());
+		if (m_enlarge)
+		{
+			framew *= static_cast<float>(m_enlarge_scale);
+			frameh *= static_cast<float>(m_enlarge_scale);
+			framex *= static_cast<float>(m_enlarge_scale);
+			framey *= static_cast<float>(m_enlarge_scale);
+		}
+		switch (glbin_moviemaker.GetScalebarPos())
+		{
+		case 0:
+			sb_x = framex + glbin_moviemaker.GetScalebarX() + sb_w;
+			sb_y = framey + frameh - glbin_moviemaker.GetScalebarY() - 1.1f * font_height;
+			break;
+		case 1:
+			sb_x = framex + framew - glbin_moviemaker.GetScalebarX();
+			sb_y = framey + frameh - glbin_moviemaker.GetScalebarY() - 1.1f * font_height;
+			break;
+		case 2:
+			sb_x = framex + glbin_moviemaker.GetScalebarX() + sb_w;
+			sb_y = framey + glbin_moviemaker.GetScalebarY() + sb_h;
+			break;
+		case 3:
+		default:
+			sb_x = framex + framew - glbin_moviemaker.GetScalebarX();
+			sb_y = framey + glbin_moviemaker.GetScalebarY() + sb_h;
+			break;
+		}
+	}
+	else
+	{
+		sb_x = static_cast<float>(nx - 20);
+		sb_y = 20;
+	}
+	px = sb_x / nx;
+	py = sb_y / ny;
+	ph = sb_h / ny;
+	if (m_enlarge)
+		ph *= static_cast<float>(m_enlarge_scale);
+	params.push_back(std::pair<unsigned int, double>(0, px));
+	params.push_back(std::pair<unsigned int, double>(1, py));
+	params.push_back(std::pair<unsigned int, double>(2, len));
+	params.push_back(std::pair<unsigned int, double>(3, ph));
+
+	if (draw_text)
+	{
+		px = sb_x - 0.5f * (sb_w + textlen + nx);
+		py = sb_y + 0.5f * font_height - ny / 2.0f;
+		m_text_renderer->render_text(
+			m_sb_text, text_color,
+			px * sx, py * sy, sx, sy);
+	}
+
+	auto shader =
+		glbin_shader_manager.shader(gstImgShader,
+			flvr::ShaderParams::Img(IMG_SHDR_DRAW_GEOMETRY, 0));
+	assert(shader);
+	shader->bind();
+
+	shader->setLocalParamMatrix(0, glm::value_ptr(proj_mat));
+	shader->setLocalParam(0, text_color.r(), text_color.g(), text_color.b(), 1.0);
+	va_scale_bar->set_param(params);
+	va_scale_bar->draw();
+
+	shader->unbind();
+	//fbg exits
+}
+
+void ViewRenderer::DrawColormap()
+{
+	if (!m_colormap_disp)
+		return;
+
+	auto cur_vd = m_cur_vol.lock();
+	if (!cur_vd)
+		return;
+	if (cur_vd->GetMainColorMode() != flvr::ColorMode::Colormap)
+		return;
+
+	auto base_buffer = glbin_framebuffer_manager.current();
+	assert(base_buffer);
+	flvr::FramebufferStateGuard fbg(*base_buffer);
+	base_buffer->set_depth_test_enabled(false);
+	base_buffer->set_blend_enabled_all(true);
+	base_buffer->set_blend_func_all(
+		flvr::BlendFactor::SrcAlpha, flvr::BlendFactor::OneMinusSrcAlpha,
+		flvr::BlendFactor::SrcAlpha, flvr::BlendFactor::OneMinusSrcAlpha);
+	base_buffer->apply_state();
+
+	double max_val = 255.0;
+	bool enable_alpha = false;
+
+	double low, high;
+	cur_vd->GetColormapValues(low, high);
+	m_value_2 = low;
+	m_value_6 = high;
+	m_value_4 = (low + high) / 2.0;
+	m_value_3 = (low + m_value_4) / 2.0;
+	m_value_5 = (m_value_4 + high) / 2.0;
+	max_val = cur_vd->GetMaxValue();
+	enable_alpha = cur_vd->GetAlphaEnable();
+	SetColormapColors(
+		cur_vd->GetColormap(),
+		cur_vd->GetColor(),
+		cur_vd->GetMaskColor(),
+		cur_vd->GetColormapInv());
+
+	float offset = 0;
+	if (m_draw_legend)
+		offset = static_cast<float>(glbin_text_tex_manager.get_size() + 3.0);
+
+	int nx, ny;
+	GetRenderSize(nx, ny);
+	float sx, sy;//normalized size
+	sx = static_cast<float>(2.0 / nx);
+	sy = static_cast<float>(2.0 / ny);
+	float px, py, ph, pw;//normalized pos
+	float cmx, cmy, cmw, cmh;//pixel pos and size
+	cmw = 40;
+	float txx, txy;//pixel pos of text
+
+	std::wstring wstr;
+	std::vector<float> vertex;
+	vertex.reserve(98);
+	//draw colormap
+	if (m_draw_frame)
+	{
+		float framex = static_cast<float>(glbin_moviemaker.GetCropX());
+		float framey = static_cast<float>(glbin_moviemaker.GetCropY());
+		float framew = static_cast<float>(glbin_moviemaker.GetCropW());
+		float frameh = static_cast<float>(glbin_moviemaker.GetCropH());
+		if (m_enlarge)
+		{
+			framew *= static_cast<float>(m_enlarge_scale);
+			frameh *= static_cast<float>(m_enlarge_scale);
+			framex *= static_cast<float>(m_enlarge_scale);
+			framey *= static_cast<float>(m_enlarge_scale);
+		}
+		wstr = std::to_wstring(88);
+		float textlen =
+			m_text_renderer->render_text_length(wstr);
+
+		switch (glbin_moviemaker.GetScalebarPos())
+		{
+		case 0:
+		case 2:
+			cmx = framex + framew - glbin_moviemaker.GetScalebarX() - cmw;
+			cmy = framey + 20 + glbin_moviemaker.GetScalebarY() + offset;
+			txx = cmx - cmw;
+			break;
+		case 1:
+		case 3:
+		default:
+			cmx = framex + glbin_moviemaker.GetScalebarX();
+			cmy = framey + 20 + glbin_moviemaker.GetScalebarY() + offset;
+			txx = cmx + cmw;
+			break;
+		}
+		cmh = frameh > 300 ? 300 : frameh - 40 - glbin_moviemaker.GetScalebarY() - offset;
+		cmh = std::max(cmh, 40.0f);
+		txy = cmy;
+	}
+	else
+	{
+		cmx = 20;
+		cmy = 20 + offset;
+		cmh = static_cast<float>(std::min(ny, 300));
+		txx = cmx + cmw;
+		txy = cmy;
+	}
+
+	if (m_colormap_disp > 1)
+	{
+		fluo::Color text_color = GetTextColor();
+		double minv, maxv;
+		cur_vd->GetColormapRange(minv, maxv);
+		int pres = (maxv - minv) < 10 ? 3 : 0;
+
+		auto to_wstring = [](double value, int precision = 0) {
+			std::wostringstream oss;
+			oss.precision(precision);
+			oss << std::fixed << (precision ? value : std::round(value));
+			return oss.str();
+			};
+
+		px = static_cast<float>(txx - nx / 2.0);
+		//value 1
+		py = static_cast<float>(txy - ny / 2.0);
+		wstr = to_wstring(minv, pres);
+		m_text_renderer->render_text(
+			wstr, text_color,
+			px * sx, py * sy, sx, sy);
+		//value 2
+		py = static_cast<float>(txy + cmh * m_value_2 - ny / 2.0);
+		wstr = to_wstring(m_value_2 * (maxv - minv) + minv, pres);
+		m_text_renderer->render_text(
+			wstr, text_color,
+			px * sx, py * sy, sx, sy);
+		//value 4
+		py = static_cast<float>(txy + cmh * m_value_4 - ny / 2.0);
+		wstr = to_wstring(m_value_4 * (maxv - minv) + minv, pres);
+		m_text_renderer->render_text(
+			wstr, text_color,
+			px * sx, py * sy, sx, sy);
+		//value 6
+		py = static_cast<float>(txy + cmh * m_value_6 - ny / 2.0);
+		wstr = to_wstring(m_value_6 * (maxv - minv) + minv, pres);
+		m_text_renderer->render_text(
+			wstr, text_color,
+			px * sx, py * sy, sx, sy);
+		//value 7
+		py = static_cast<float>(txy + cmh - ny / 2.0);
+		wstr = to_wstring(maxv, pres);
+		m_text_renderer->render_text(
+			wstr, text_color,
+			px * sx, py * sy, sx, sy);
+	}
+
+	px = cmx / nx;
+	py = cmy / ny;
+	pw = cmw / nx;
+	ph = cmh / ny;
+	if (m_enlarge)
+	{
+		pw *= static_cast<float>(m_enlarge_scale);
+		ph *= static_cast<float>(m_enlarge_scale);
+	}
+	vertex.push_back(static_cast<float>(px));				vertex.push_back(static_cast<float>(py));					vertex.push_back(0.0f);
+	vertex.push_back(static_cast<float>(m_color_1.r()));	vertex.push_back(static_cast<float>(m_color_1.g()));		vertex.push_back(static_cast<float>(m_color_1.b())); vertex.push_back(enable_alpha ? 0.0f : 1.0f);
+	vertex.push_back(static_cast<float>(px + pw));			vertex.push_back(static_cast<float>(py));					vertex.push_back(0.0f);
+	vertex.push_back(static_cast<float>(m_color_1.r()));	vertex.push_back(static_cast<float>(m_color_1.g()));		vertex.push_back(static_cast<float>(m_color_1.b())); vertex.push_back(enable_alpha ? 0.0f : 1.0f);
+	vertex.push_back(static_cast<float>(px));				vertex.push_back(static_cast<float>(py + ph * m_value_2));	vertex.push_back(0.0f);
+	vertex.push_back(static_cast<float>(m_color_2.r()));	vertex.push_back(static_cast<float>(m_color_2.g()));		vertex.push_back(static_cast<float>(m_color_2.b())); vertex.push_back(enable_alpha ? static_cast<float>(m_value_2) : 1.0f);
+	vertex.push_back(static_cast<float>(px + pw));			vertex.push_back(static_cast<float>(py + ph * m_value_2));	vertex.push_back(0.0f);
+	vertex.push_back(static_cast<float>(m_color_2.r()));	vertex.push_back(static_cast<float>(m_color_2.g()));		vertex.push_back(static_cast<float>(m_color_2.b())); vertex.push_back(enable_alpha ? static_cast<float>(m_value_2) : 1.0f);
+	vertex.push_back(static_cast<float>(px));				vertex.push_back(static_cast<float>(py + ph * m_value_3));	vertex.push_back(0.0f);
+	vertex.push_back(static_cast<float>(m_color_3.r()));	vertex.push_back(static_cast<float>(m_color_3.g()));		vertex.push_back(static_cast<float>(m_color_3.b())); vertex.push_back(enable_alpha ? static_cast<float>(m_value_3) : 1.0f);
+	vertex.push_back(static_cast<float>(px + pw));			vertex.push_back(static_cast<float>(py + ph * m_value_3));	vertex.push_back(0.0f);
+	vertex.push_back(static_cast<float>(m_color_3.r()));	vertex.push_back(static_cast<float>(m_color_3.g()));		vertex.push_back(static_cast<float>(m_color_3.b())); vertex.push_back(enable_alpha ? static_cast<float>(m_value_3) : 1.0f);
+	vertex.push_back(static_cast<float>(px));				vertex.push_back(static_cast<float>(py + ph * m_value_4));	vertex.push_back(0.0f);
+	vertex.push_back(static_cast<float>(m_color_4.r()));	vertex.push_back(static_cast<float>(m_color_4.g()));		vertex.push_back(static_cast<float>(m_color_4.b())); vertex.push_back(enable_alpha ? static_cast<float>(m_value_4) : 1.0f);
+	vertex.push_back(static_cast<float>(px + pw));			vertex.push_back(static_cast<float>(py + ph * m_value_4));	vertex.push_back(0.0f);
+	vertex.push_back(static_cast<float>(m_color_4.r()));	vertex.push_back(static_cast<float>(m_color_4.g()));		vertex.push_back(static_cast<float>(m_color_4.b())); vertex.push_back(enable_alpha ? static_cast<float>(m_value_4) : 1.0f);
+	vertex.push_back(static_cast<float>(px));				vertex.push_back(static_cast<float>(py + ph * m_value_5));	vertex.push_back(0.0f);
+	vertex.push_back(static_cast<float>(m_color_5.r()));	vertex.push_back(static_cast<float>(m_color_5.g()));		vertex.push_back(static_cast<float>(m_color_5.b())); vertex.push_back(enable_alpha ? static_cast<float>(m_value_5) : 1.0f);
+	vertex.push_back(static_cast<float>(px + pw));			vertex.push_back(static_cast<float>(py + ph * m_value_5));	vertex.push_back(0.0f);
+	vertex.push_back(static_cast<float>(m_color_5.r()));	vertex.push_back(static_cast<float>(m_color_5.g()));		vertex.push_back(static_cast<float>(m_color_5.b())); vertex.push_back(enable_alpha ? static_cast<float>(m_value_5) : 1.0f);
+	vertex.push_back(static_cast<float>(px));				vertex.push_back(static_cast<float>(py + ph * m_value_6));	vertex.push_back(0.0f);
+	vertex.push_back(static_cast<float>(m_color_6.r()));	vertex.push_back(static_cast<float>(m_color_6.g()));		vertex.push_back(static_cast<float>(m_color_6.b())); vertex.push_back(enable_alpha ? static_cast<float>(m_value_6) : 1.0f);
+	vertex.push_back(static_cast<float>(px + pw));			vertex.push_back(static_cast<float>(py + ph * m_value_6));	vertex.push_back(0.0f);
+	vertex.push_back(static_cast<float>(m_color_6.r()));	vertex.push_back(static_cast<float>(m_color_6.g()));		vertex.push_back(static_cast<float>(m_color_6.b())); vertex.push_back(enable_alpha ? static_cast<float>(m_value_6) : 1.0f);
+	vertex.push_back(static_cast<float>(px));				vertex.push_back(static_cast<float>(py + ph));				vertex.push_back(0.0f);
+	vertex.push_back(static_cast<float>(m_color_7.r()));	vertex.push_back(static_cast<float>(m_color_7.g()));		vertex.push_back(static_cast<float>(m_color_7.b())); vertex.push_back(1.0f);
+	vertex.push_back(static_cast<float>(px + pw));			vertex.push_back(static_cast<float>(py + ph));				vertex.push_back(0.0f);
+	vertex.push_back(static_cast<float>(m_color_7.r()));	vertex.push_back(static_cast<float>(m_color_7.g()));		vertex.push_back(static_cast<float>(m_color_7.b())); vertex.push_back(1.0f);
+
+	auto shader = glbin_shader_manager.shader(gstImgShader,
+		flvr::ShaderParams::Img(IMG_SHDR_DRAW_GEOMETRY_COLOR4, 0));
+	assert(shader);
+	shader->bind();
+
+	glm::mat4 proj_mat = glm::ortho(0.0f, 1.0f, 0.0f, 1.0f);
+	shader->setLocalParamMatrix(0, glm::value_ptr(proj_mat));
+
+	auto va_colormap =
+		glbin_vertex_array_manager.vertex_array(flvr::VAType::VA_Color_Map);
+	assert(va_colormap);
+	va_colormap->set_param(vertex);
+	va_colormap->draw();
+
+	shader->unbind();
+	//fbg exits
+}
+
+void ViewRenderer::DrawCropFrame()
+{
+	auto va_frame =
+		glbin_vertex_array_manager.vertex_array(flvr::VAType::VA_Crop_Frame);
+	assert(va_frame);
+
+	auto base_buffer = glbin_framebuffer_manager.current();
+	assert(base_buffer);
+	flvr::FramebufferStateGuard fbg(*base_buffer);
+	base_buffer->set_depth_test_enabled(false);
+	base_buffer->apply_state();
+
+	int nx, ny;
+	GetRenderSize(nx, ny);
+	glm::mat4 proj_mat = glm::ortho(float(0), float(nx), float(0), float(ny));
+
+	auto shader = glbin_shader_manager.shader(gstImgShader,
+		flvr::ShaderParams::Img(IMG_SHDR_DRAW_GEOMETRY, 0));
+	assert(shader);
+	shader->bind();
+
+	shader->setLocalParam(0, 1.0, 1.0, 0.0, 1.0);
+	shader->setLocalParamMatrix(0, glm::value_ptr(proj_mat));
+
+	//draw frame
+	std::vector<std::pair<unsigned int, double>> params;
+	params.push_back(std::pair<unsigned int, double>(0, glbin_moviemaker.GetCropX()));
+	params.push_back(std::pair<unsigned int, double>(1, glbin_moviemaker.GetCropY()));
+	params.push_back(std::pair<unsigned int, double>(2, glbin_moviemaker.GetCropW()));
+	params.push_back(std::pair<unsigned int, double>(3, glbin_moviemaker.GetCropH()));
+	va_frame->set_param(params);
+	va_frame->draw();
+
+	shader->unbind();
+	//fbg exits
+}
+
+void ViewRenderer::DrawInfo(int nx, int ny, bool intactive)
+{
+	float sx, sy;
+	sx = static_cast<float>(2.0 / nx);
+	sy = static_cast<float>(2.0 / ny);
+	float px, py;
+	float gapw = static_cast<float>(glbin_text_tex_manager.get_size());
+	float gaph = gapw * 2.0f;
+
+	double fps = 1.0 / glbin.getStopWatch(gstStopWatch)->average();
+	fps = std::max(fps, 0.0);
+	fluo::Color text_color = GetTextColor();
+	std::wstring str;
+	std::wostringstream tos;
+
+	tos << L"FPS: " << std::fixed << std::setprecision(2) << fps;
+	if (glbin_settings.m_mem_swap)
+	{
+		tos << L", Interact: " << (intactive ? L"Yes" : L"No")
+			<< L", Bricks: " << flvr::TextureRenderer::get_finished_bricks()
+			<< L", Quota: " << flvr::TextureRenderer::get_quota_bricks()
+			<< L", Update Time: " << flvr::TextureRenderer::get_cor_up_time();
+	}
+	if (glbin_vol_selector.GetBrushUsePres())
+		tos << L", Pressure: " << std::fixed << std::setprecision(2) << glbin_vol_selector.GetPressure();
+
+	str = tos.str();
+	px = static_cast<float>(gapw - nx / 2.0);
+	py = static_cast<float>(ny / 2.0 - gaph / 2.0);
+	m_text_renderer->render_text(
+		str, text_color,
+		px * sx, py * sy, sx, sy);
+
+	tos.str(L"");
+	tos.clear();
+
+	auto cur_vd = m_cur_vol.lock();
+
+	if ((m_draw_info & INFO_T) &&
+		(m_draw_info & INFO_X) &&
+		(m_draw_info & INFO_Y) &&
+		(m_draw_info & INFO_Z))
+	{
+		fluo::Point p;
+		glbin_volume_point.SetVolumeData(cur_vd);
+		if ((glbin_volume_point.GetPointVolumeBoxOnePoint(m_mouse_x, m_mouse_y, p) > 0.0) ||
+			glbin_volume_point.GetPointPlane(m_mouse_x, m_mouse_y, 0, p) > 0.0)
+		{
+			tos << L"T: " << m_tseq_cur_num
+				<< L", X: " << std::fixed << std::setprecision(2) << p.x()
+				<< L", Y: " << std::fixed << std::setprecision(2) << p.y()
+				<< L", Z: " << std::fixed << std::setprecision(2) << p.z();
+			str = tos.str();
+			px = static_cast<float>(gapw - nx / 2.0);
+			py = static_cast<float>(ny / 2.0 - gaph);
+			m_text_renderer->render_text(
+				str, text_color,
+				px * sx, py * sy, sx, sy);
+		}
+	}
+	else if (m_draw_info & INFO_Z)
+	{
+		if (cur_vd)
+		{
+			auto clips = cur_vd->GetClippingBox();
+			double val = clips.GetClipWorld(fluo::ClipPlane::ZNeg);
+			tos << L"Z: " << std::fixed << std::setprecision(2) << val << L"\u03BCm";
+			str = tos.str();
+			if (m_draw_frame)
+			{
+				px = static_cast<float>(0.01 * glbin_moviemaker.GetCropW() + glbin_moviemaker.GetCropX() - nx / 2.0);
+				py = static_cast<float>(0.04 * glbin_moviemaker.GetCropH() + glbin_moviemaker.GetCropY() - ny / 2.0);
+			}
+			else
+			{
+				px = static_cast<float>(0.01 * nx - nx / 2.0);
+				py = static_cast<float>(0.04 * ny - ny / 2.0);
+			}
+			m_text_renderer->render_text(
+				str, text_color,
+				px * sx, py * sy, sx, sy);
+		}
+	}
+
+	if (glbin_settings.m_test_wiref)
+	{
+		if (m_channel_mix_mode == ChannelMixMode::Depth && m_mvr)
+		{
+			str = L"SLICES: " + std::to_wstring(m_mvr->get_slice_num());
+			px = static_cast<float>(gapw - nx / 2.0);
+			py = static_cast<float>(ny / 2.0 - gaph * 1.5);
+			m_text_renderer->render_text(
+				str, text_color,
+				px * sx, py * sy, sx, sy);
+		}
+		else
+		{
+			for (auto it = m_vd_pop_list.begin(); it != m_vd_pop_list.end(); ++it)
+			{
+				auto vd = it->lock();
+				if (vd)
+				{
+					auto index = std::distance(m_vd_pop_list.begin(), it);
+					str = L"SLICES_" + std::to_wstring(index + 1) + L": " + std::to_wstring(vd->GetVolumeRenderer().get_slice_num());
+					px = static_cast<float>(gapw - nx / 2.0);
+					py = static_cast<float>(ny / 2.0 - gaph * (3 + index) / 2);
+					m_text_renderer->render_text(
+						str, text_color,
+						px * sx, py * sy, sx, sy);
+				}
+			}
+		}
+	}
+}
+
+//draw the brush outlines
+void ViewRenderer::DrawBrushOutlines()
+{
+	if (!PointInView(old_mouse_X, old_mouse_Y))
+		return;
+
+	double pressure = glbin_vol_selector.GetNormPress();
+	int nx, ny;
+	GetRenderSize(nx, ny);
+	float sx, sy;
+	sx = static_cast<float>(2.0 / nx);
+	sy = static_cast<float>(2.0 / ny);
+
+	//draw the circles
+	//set up the matrices
+	glm::mat4 proj_mat;
+	double cx, cy;
+	if (glbin_vol_selector.GetBrushSizeData())
+	{
+		proj_mat = glm::ortho(float(m_ortho_left), float(m_ortho_right),
+			float(m_ortho_top), float(m_ortho_bottom));
+		cx = m_ortho_left + old_mouse_X * (m_ortho_right - m_ortho_left) / nx;
+		cy = m_ortho_bottom + old_mouse_Y * (m_ortho_top - m_ortho_bottom) / ny;
+	}
+	else
+	{
+		proj_mat = glm::ortho(float(0), float(nx), float(0), float(ny));
+		cx = old_mouse_X;
+		cy = ny - old_mouse_Y;
+	}
+
+	//attributes
+	auto base_buffer = glbin_framebuffer_manager.current();
+	assert(base_buffer);
+	flvr::FramebufferStateGuard fbg(*base_buffer);
+	base_buffer->set_depth_test_enabled(false);
+	base_buffer->apply_state();
+
+	flrd::SelectMode sel_mode = glbin_vol_selector.GetSelectMode();
+
+	fluo::Color text_color = GetTextColor();
+
+	double br1 = glbin_vol_selector.GetBrushSize1();
+	double br2 = glbin_vol_selector.GetBrushSize2();
+
+	if (sel_mode == flrd::SelectMode::SingleSelect ||
+		sel_mode == flrd::SelectMode::Append ||
+		sel_mode == flrd::SelectMode::Segment ||
+		sel_mode == flrd::SelectMode::Mesh)
+	{
+		br1 *= pressure;
+		br2 *= pressure;
+	}
+	else if (sel_mode == flrd::SelectMode::Solid)
+	{
+		br1 *= pressure;
+		br2 = -1.0;
+	}
+	else if (sel_mode == flrd::SelectMode::Eraser ||
+		sel_mode == flrd::SelectMode::Diffuse)
+	{
+		br1 = -1.0;
+		br2 *= pressure;
+	}
+	DrawBrushCircles(cx, cy, br1, br2, text_color, proj_mat);
+
+	float cx2 = static_cast<float>(old_mouse_X);
+	float cy2 = static_cast<float>(ny - old_mouse_Y);
+	float px, py;
+	px = static_cast<float>(cx2 - 7 - nx / 2.0);
+	py = static_cast<float>(cy2 - 3 - ny / 2.0);
+	std::wstring wstr;
+	switch (sel_mode)
+	{
+	case flrd::SelectMode::SingleSelect:
+		wstr = L"1";
+		break;
+	case flrd::SelectMode::Append:
+	case flrd::SelectMode::Segment:
+	case flrd::SelectMode::Mesh:
+		wstr = L"+";
+		break;
+	case flrd::SelectMode::Eraser:
+		wstr = L"-";
+		break;
+	case flrd::SelectMode::Diffuse:
+		wstr = L"*";
+		break;
+	}
+	m_text_renderer->render_text(wstr, text_color, px * sx, py * sy, sx, sy);
+}
+
+void ViewRenderer::DrawBrushCircles(double cx, double cy,
+	double r1, double r2, fluo::Color& color, glm::mat4& matrix)
+{
+	auto shader = glbin_shader_manager.shader(gstImgShader,
+		flvr::ShaderParams::Img(IMG_SHDR_DRAW_GEOMETRY, 0));
+	assert(shader);
+	shader->bind();
+
+	shader->setLocalParam(0, color.r(), color.g(), color.b(), 1.0);
+	//apply translate first
+	glm::mat4 mat0 = matrix * glm::translate(
+		glm::mat4(1), glm::vec3(cx, cy, 0.0));
+	shader->setLocalParamMatrix(0, glm::value_ptr(mat0));
+
+	auto va_circles =
+		glbin_vertex_array_manager.vertex_array(flvr::VAType::VA_Brush_Circles);
+	assert(va_circles);
+	//set parameters
+	std::vector<std::pair<unsigned int, double>> params;
+	params.push_back(std::pair<unsigned int, double>(0, r1));
+	params.push_back(std::pair<unsigned int, double>(1, r2));
+	params.push_back(std::pair<unsigned int, double>(2, 60.0));
+	va_circles->set_param(params);
+	va_circles->draw();
+
+	shader->unbind();
+}
+
+//paint strokes on the paint fbo
+void ViewRenderer::GenerateBrushStrokes()
+{
+	int nx, ny;
+	GetRenderSize(nx, ny);
+
+	double pressure = glbin_vol_selector.GetNormPress();
+
+	//generate texture and buffer objects
+	//painting fbo
+	auto paint_buffer = glbin_framebuffer_manager.framebuffer(
+		flvr::FBRole::RenderColor, nx, ny, gstRBPaintBrush);
+	assert(paint_buffer);
+	paint_buffer->set_blend_enabled_all(true);
+	paint_buffer->set_blend_equation_all(flvr::BlendEquation::Maximum, flvr::BlendEquation::Maximum);
+	paint_buffer->set_blend_func_all(
+		flvr::BlendFactor::One, flvr::BlendFactor::One,
+		flvr::BlendFactor::One, flvr::BlendFactor::One);
+	auto fbg = glbin_framebuffer_manager.bind_scoped(paint_buffer);
+	//clear if asked so
+	if (m_clear_paint)
+	{
+		paint_buffer->clear_base(true, false);
+		//DBGPRINT(L"Paint cleared\n");
+		m_clear_paint = false;
+	}
+
+	//paint shader
+	auto paint_shader = glbin_shader_manager.shader(gstImgShader,
+		flvr::ShaderParams::Img(IMG_SHDR_PAINT, 0));
+	assert(paint_shader);
+	paint_shader->bind();
+
+	double radius1 = glbin_vol_selector.GetBrushSize1();
+	double radius2 = glbin_vol_selector.GetBrushSize2();
+	double bspc = glbin_vol_selector.GetBrushSpacing();
+	bool bs_data = glbin_vol_selector.GetBrushSizeData();
+	double px = double(old_mouse_X - prv_mouse_X);
+	double py = double(old_mouse_Y - prv_mouse_Y);
+	double dist = sqrt(px * px + py * py);
+	double step = radius1 * pressure * bspc;
+	int repeat = static_cast<int>(std::round(dist / step));
+	double spx = (double)prv_mouse_X;
+	double spy = (double)prv_mouse_Y;
+	if (repeat > 0)
+	{
+		px /= repeat;
+		py /= repeat;
+	}
+
+	//set the width and height
+	if (bs_data)
+		paint_shader->setLocalParam(1, m_ortho_right - m_ortho_left,
+			m_ortho_top - m_ortho_bottom, 0.0f, 0.0f);
+	else
+		paint_shader->setLocalParam(1, nx, ny, 0.0f, 0.0f);
+
+	double x, y;
+	double cx, cy;
+	for (int i = 0; i <= repeat; i++)
+	{
+		x = spx + i * px;
+		y = spy + i * py;
+		if (bs_data)
+		{
+			cx = x * (m_ortho_right - m_ortho_left) / nx;
+			cy = (ny - y) * (m_ortho_top - m_ortho_bottom) / ny;
+		}
+		else
+		{
+			cx = x;
+			cy = double(ny) - y;
+		}
+		switch (glbin_vol_selector.GetSelectMode())
+		{
+		case flrd::SelectMode::Eraser:
+			radius1 = radius2;
+			break;
+		case flrd::SelectMode::Diffuse:
+			radius1 = 0.0;
+			break;
+		case flrd::SelectMode::Solid:
+			radius2 = radius1;
+			break;
+		default:
+			break;
+		}
+		//send uniforms to paint shader
+		paint_shader->setLocalParam(0, cx, cy,
+			radius1 * pressure,
+			radius2 * pressure);
+		//DBGPRINT(L"Generate stroke: cx: %f, cy: %f, r1: %f, r2: %f\n", cx, cy, radius1 * pressure, radius2 * pressure);
+		//draw a square
+		DrawViewQuad();
+	}
+
+	//release paint shader
+	paint_shader->unbind();
+}
+
+//show the stroke buffer
+void ViewRenderer::DrawBrushStrokes()
+{
+	//painting texture
+	auto paint_buffer = glbin_framebuffer_manager.framebuffer(gstRBPaintBrush);
+	if (!paint_buffer)
+		return;
+
+	auto base_buffer = glbin_framebuffer_manager.current();
+	assert(base_buffer);
+	flvr::FramebufferStateGuard fbg(*base_buffer);
+	base_buffer->set_blend_enabled_all(true);
+	base_buffer->set_blend_func_all(
+		flvr::BlendFactor::SrcAlpha, flvr::BlendFactor::OneMinusSrcAlpha,
+		flvr::BlendFactor::SrcAlpha, flvr::BlendFactor::OneMinusSrcAlpha);
+	//draw the final buffer to the windows buffer
+	paint_buffer->bind_texture(flvr::AttachmentPoint::Color(0), 0);
+
+	auto img_shader = glbin_shader_manager.shader(gstImgShader,
+		flvr::ShaderParams::Img(IMG_SHDR_TEXTURE_LOOKUP, 0));
+	assert(img_shader);
+	img_shader->bind();
+
+	DrawViewQuad();
+
+	img_shader->unbind();
+	paint_buffer->unbind_texture(flvr::AttachmentPoint::Color(0));
+}
+
+void ViewRenderer::DrawHologramFramebuffer()
+{
+	int vr_x, vr_y, gl_x, gl_y;
+	view_->GetRenderSize(vr_x, vr_y);
+	gl_x = m_gl_size.w();
+	gl_y = m_gl_size.h();
+	if (glbin_settings.m_sbs)
+		vr_x /= 2;
+	int vp_y = static_cast<int>(std::round((double)gl_x * vr_y / vr_x / 2.0));
+	auto base_buffer = glbin_framebuffer_manager.framebuffer(gstRBViewBase);
+	assert(base_buffer);
+	flvr::FramebufferStateGuard fbg(*base_buffer);
+	base_buffer->set_viewport({ 0, 0, gl_x, vp_y });
+	base_buffer->set_blend_enabled_all(false);
+	base_buffer->set_depth_test_enabled(false);
+	glbin_framebuffer_manager.bind(base_buffer);
+
+	//draw in fluorender
+	auto img_shader = glbin_shader_manager.shader(gstImgShader,
+		flvr::ShaderParams::Img(IMG_SHDR_TEXTURE_LOOKUP, 0));
+	assert(img_shader);
+	img_shader->bind();
+
+	//left eye
+	auto buffer_left = glbin_framebuffer_manager.framebuffer(gstRBVrLeft);
+	assert(buffer_left);
+	buffer_left->bind_texture(flvr::AttachmentPoint::Color(0), 0);
+	auto quad_va = glbin_vertex_array_manager.vertex_array(flvr::VAType::VA_Left_Square);
+	assert(quad_va);
+	quad_va->draw();
+	buffer_left->unbind_texture(flvr::AttachmentPoint::Color(0));
+
+	//right eye
+	auto buffer_right = glbin_framebuffer_manager.framebuffer(gstRBVrRight);
+	assert(buffer_right);
+	buffer_right->bind_texture(flvr::AttachmentPoint::Color(0), 0);
+	quad_va = glbin_vertex_array_manager.vertex_array(flvr::VAType::VA_Right_Square);
+	assert(quad_va);
+	quad_va->draw();
+	buffer_right->unbind_texture(flvr::AttachmentPoint::Color(0));
+
+	img_shader->unbind();
+
+	//draw in headset
+	std::vector<std::shared_ptr<flvr::Framebuffer>> fbos;
+	//left eye
+	fbos.push_back(buffer_left);
+	//right eye
+	fbos.push_back(buffer_right);
+	//openxr draw
+	if (m_use_openxr)
+	{
+		glbin_xr_renderer->Draw(fbos);
+		glbin_xr_renderer->EndFrame();
+	}
+}
+
+void ViewRenderer::ResetEnlarge()
+{
+	//skip if not done with loop
+	if (glbin_settings.m_mem_swap &&
+		flvr::TextureRenderer::get_start_update_loop() &&
+		!flvr::TextureRenderer::get_done_update_loop())
+		return;
+	glbin_text_tex_manager.set_enlarge_scale(1);
+	if (m_enlarge)
+		m_gl_size = Size2D(static_cast<int>(std::round(m_size.w() * m_enlarge_scale)),
+			static_cast<int>(std::round(m_size.h() * m_enlarge_scale)));
+	else
+		m_gl_size = m_size;
+
+	glbin_refresh_scheduler_manager.requestDraw(DrawRequest("Reset enlarge refresh", { static_cast<int>(m_id) }));
 }
 

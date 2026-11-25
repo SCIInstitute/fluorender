@@ -29,12 +29,13 @@ DEALINGS IN THE SOFTWARE.
 #define TreeLayerBuilder_h
 
 #include <string>
+#include <memory>
 
 class RenderView;
 class TreeLayerBuilder
 {
 public:
-	TreeLayerBuilder(RenderView* view) :
+	TreeLayerBuilder(const std::shared_ptr<RenderView>& view) :
 		view_(view)
 	{
 	}
@@ -44,7 +45,7 @@ public:
 	virtual std::string type() const = 0;
 
 protected:
-	RenderView* view_ = nullptr;
+	std::weak_ptr<RenderView> view_;
 };
 
 #endif//TreeLayerBuilder_h

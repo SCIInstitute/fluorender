@@ -126,6 +126,7 @@ public:
 
 	//add new members here
 	void Init();
+	void StopWatchSample();
 	double GetFps() const;
 
 	//layer list
@@ -139,6 +140,47 @@ public:
 	bool GetMeshListDirty() { return m_mesh_list_dirty; }
 	std::vector<MeshData*>& GetMeshList() { return m_mesh_list; }
 
+	//openxr
+	bool GetUseOpenXr() const { return m_use_openxr; }
+	int GetVrEyeIndex() const { return m_vr_eye_idx; }
+	void SwapVrEyeIndex() { m_vr_eye_idx = !m_vr_eye_idx; }
+
+	//toggle hiding/displaying
+	void SetDrawAll(bool bval = true) { m_draw_all = bval; }
+	void ToggleDrawAll() { m_draw_all = !m_draw_all; }
+	bool GetDrawAll() const { return m_draw_all; }
+
+	bool GetDrawCameraCenter() const { return m_draw_camctr; }
+	bool GetDrawLegend() const { return m_draw_legend; }
+	bool GetDrawCropFrame() const { return m_draw_crop_frame; }
+	bool GetDrawBrush() const { return m_draw_brush; }
+	bool GetPaintEnabled() const { return m_paint_enable; }
+	bool GetDrawBrushStrokes() const { return m_draw_brush_strokes; }
+
+	//camera
+	void SetModelView(const glm::mat4& mat) { m_mv_mat = mat; }
+	glm::mat4 GetModelView() const { return m_mv_mat; }
+	void SetProjection(const glm::mat4& mat) { m_proj_mat = mat; }
+	glm::mat4 GetProjection() const { return m_proj_mat; }
+	glm::mat4 GetObjectMat() const;
+	glm::mat4 GetDrawMat() const;
+	glm::mat4 GetInvtMat() const;
+	glm::mat4 GetDrawWorldMat() const;
+	fluo::Transform GetInvOffsetMat() const;
+	fluo::Vector GetSide() const;
+
+	//interactive mode
+	InteractiveMode GetInteractiveMode() const { return m_int_mode; }
+	//interactive
+	void SetInteractive(bool val = false) { m_interactive = val; }
+	bool GetInteractive() const { return m_interactive; }
+
+	//resizing
+	void ResetResizing() { if (m_resizing) m_resizing = false; }
+	//enlarge
+	bool GetEnlarge() const { return m_enlarge; }
+	bool GetKeepEnlarge() const { return m_keep_enlarge; }
+	void ResetEnlarge() { if (m_enlarge) m_enlarge = false; }
 
 	std::string GetBufferName(const std::string& base, int sn = -1) const;
 	//handle
@@ -226,16 +268,9 @@ public:
 	//randomize color
 	void RandomizeColor();
 
-	//toggle hiding/displaying
-	void SetDraw(bool draw) { m_draw_all = draw; }
-	void ToggleDraw() { m_draw_all = !m_draw_all; }
-	bool GetDraw() const { return m_draw_all; }
-
 	//handle camera
-	void HandleProjection(int nx, int ny, bool vr = false);
 	void GetCameraSettings(glm::vec3& eye, glm::vec3& center, glm::vec3& up);
 	void GetCameraSettingsOrthoFligt(glm::vec3& eye, glm::vec3& center, float& dist) const;
-	void HandleCamera(bool vr = false);
 	float GetDistancePerspFlight() const;
 	//camera operations
 	fluo::Vector GetTranslations() const;
@@ -302,8 +337,6 @@ public:
 	//force clear
 	void SetForceClear(bool val) { m_force_clear = val; m_retain_finalbuffer = !val; }
 	bool GetForceClear() const { return m_force_clear; }
-	//interactive
-	void SetInteractive(bool val = false) { m_interactive = val; }
 
 	//background color
 	fluo::Color GetBackgroundColor() const { return m_bg_color; }
@@ -311,7 +344,6 @@ public:
 	void SetBackgroundColor(const fluo::Color &color);
 
 	//disply modes
-	int GetDrawType() const { return m_draw_type; }
 	void SetFog(bool b = true) { m_use_fog = b; }
 	bool GetFog() const { return m_use_fog; }
 	void SetFogIntensity(double i) { m_fog_intensity = i; }
@@ -347,9 +379,9 @@ public:
 	void Set3DBatFrame(int frame, int start_frame, int end_frame, bool rewind);
 
 	//frame for capturing
-	void EnableFrame() { m_draw_frame = true; }
-	void DisableFrame() { m_draw_frame = false; };
-	void CalcFrame();
+	void EnableCropFrame() { m_draw_crop_frame = true; }
+	void DisableCropFrame() { m_draw_crop_frame = false; };
+	void CalcCropFrame();
 
 	//scale bar
 	void SetScalebarDisp(int disp) { m_scalebar_disp = disp; }
@@ -446,15 +478,6 @@ public:
 	//set cell list
 	void SetCellList(flrd::CelpList& list);
 
-	glm::mat4 GetModelView() const { return m_mv_mat; }
-	glm::mat4 GetProjection() const { return m_proj_mat; }
-	glm::mat4 GetObjectMat() const;
-	glm::mat4 GetDrawMat() const;
-	glm::mat4 GetInvtMat() const;
-	glm::mat4 GetDrawWorldMat() const;
-	fluo::Transform GetInvOffsetMat() const;
-	fluo::Vector GetSide() const;
-
 	void RotateClips();
 
 	//mouse position
@@ -537,7 +560,7 @@ public:
 	double m_camctr_size;
 	int m_draw_info;
 	bool m_load_update;
-	bool m_draw_frame;
+	bool m_draw_crop_frame;
 	bool m_draw_legend;
 	int m_colormap_disp;//0-no display; 1-color map; 2-with text
 	bool m_mouse_focus;
@@ -619,11 +642,11 @@ private:
 	bool m_force_clear;
 	bool m_grow_on;//flag for grow is currently on for idle events
 	//resizing
-	bool m_resize;
+	bool m_resizing = false;
 	//brush tools
 	bool m_draw_brush;
 	bool m_paint_enable;
-	bool m_paint_display;
+	bool m_draw_brush_strokes;
 	//paint buffer
 	bool m_clear_paint;
 
@@ -785,7 +808,6 @@ private:
 
 	//enable vr
 	bool m_use_openxr;
-	bool m_lg_initiated;
 	int m_vr_eye_idx;//0: left; 1: right
 
 	//mouse position (client)
@@ -803,24 +825,16 @@ private:
 #endif
 
 private:
-	//framebuffer for final output including vr and lg
-	void BindViewBaseFramebuffer();
-	void ClearViewBaseFramebuffer();
 	//draw out the framebuffer after composition
 	std::shared_ptr<flvr::Framebuffer> PrepareDataFramebuffer(int nx, int ny);
 	std::shared_ptr<flvr::Framebuffer> GetDataFramebuffer() const;
 	void DrawDataFramebuffer();
-	//vr buffers
-	void PrepareStereoFramebuffer();
-	void DrawHologramFramebuffer();
 
 	//draw quad for framebuffer texture
 	void DrawViewQuad();
 
 	//draw calls used internally
 	//different modes
-	void DrawData();		//draw volumes only
-	void DrawDataPeel();	//draw volumes and meshes with depth peeling
 	//mesh and volume
 	void DrawMesh(int peel = 0);//0: no dp
 								  //1: draw depth after 15 (15)
@@ -866,39 +880,18 @@ private:
 	//tracks
 	void DrawTracks();
 	//clipping planes
-	void DrawClippingPlanes(flvr::FaceWinding face_winding);
 	//data elements
 	void DrawBounds();
-	void DrawGrid();
-	void DrawCamCtr();
 
 	//interactive tools
-	//painting
-	void DrawBrushOutlines();
-	void DrawBrushCircles(
-		double cx, double cy,
-		double r1, double r2,
-		fluo::Color &color,
-		glm::mat4 &matrix);
-	void GenerateBrushStrokes();
-	void DrawBrushStrokes();
 
 	//other hud elements
-	void DrawScaleBar();
-	void DrawLegend();
 	void DrawText(double x, double y, int nx, int ny,
 		const std::wstring& name, const fluo::Color& color,
 		double font_height, bool hilighted = false);
 	void SetColormapColors(int colormap, const fluo::Color &c1, const fluo::Color& c2, double inv);
-	void DrawColormap();
-	void DrawGradBg();
 
 	//info and frame not saved by capture
-	void DrawInfo(int nx, int ny, bool intactive);
-	void DrawFrame();
-
-	//reset enlargement for capture
-	void ResetEnlarge();
 
 	//depth
 	double CalcZ(double z);
