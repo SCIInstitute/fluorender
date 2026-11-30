@@ -25,52 +25,24 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 */
+#ifndef VolumeListBuilder_h
+#define VolumeListBuilder_h
 
-#include <MeshDataBuilder.h>
-#include <RenderView.h>
-#include <MeshData.h>
-#include <MeshGroup.h>
+#include <ListBuilder.h>
 
-void MeshDataBuilder::build()
+class VolumeListBuilder : public ListBuilder
 {
-	auto view = view_.lock();
-	if (!view)
-		return;
-
-	if (!view->GetMeshListDirty())
-		return;
-
-	auto mesh_list = view->GetMeshList();
-	auto layer_list = view->GetLayerList();
-	mesh_list.clear();
-
-	for (auto& it : layer_list)
+public:
+	VolumeListBuilder(const std::shared_ptr<RenderView>& view) :
+		ListBuilder(view)
 	{
-		if (!it)
-			return;
-		switch (it->IsA())
-		{
-		case 3://mesh data
-		{
-			auto md = std::dynamic_pointer_cast<MeshData>(it);
-			if (md->GetDisp())
-				mesh_list.push_back(md.get());
-		}
-		break;
-		case 6://mesh group
-		{
-			auto group = std::dynamic_pointer_cast<MeshGroup>(it);
-			if (!group->GetDisp())
-				continue;
-			for (int j = 0; j < group->GetMeshNum(); j++)
-			{
-				if (group->GetMeshData(j) &&
-					group->GetMeshData(j)->GetDisp())
-					mesh_list.push_back(group->GetMeshData(j).get());
-			}
-		}
-		break;
-		}
 	}
-	view->SetMeshListDirty(false);
-}
+
+	virtual void build() override;
+	virtual std::string type() const override
+	{
+		return "VolumeListBuilder";
+	}
+};
+
+#endif//VolumeListBuilder_h

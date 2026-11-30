@@ -90,6 +90,9 @@ namespace flrd
 		void DrawData();		//draw volumes only
 		void DrawDataPeel();	//draw volumes and meshes with depth peeling
 
+		//draw quad for framebuffer texture
+		void DrawViewQuad();
+
 		//draw view parts
 		void DrawGradBg();
 		void DrawGrid();

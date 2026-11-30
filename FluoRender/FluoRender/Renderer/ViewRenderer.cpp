@@ -34,12 +34,16 @@ DEALINGS IN THE SOFTWARE.
 #include <RenderSystem.h>
 #include <Coordinator.h>
 #include <SettingDlgAgent.h>
-#include <MeshDataBuilder.h>
+#include <MeshListBuilder.h>
+#include <VolumeListBuilder.h>
+#include <BrickListBuilder.h>
 #include <GlobalStates.h>
 #include <Framebuffer.h>
 #include <BaseXrRenderer.h>
 #include <ShaderProgram.h>
 #include <CurrentObjects.h>
+#include <ImgShader.h>
+#include <VertexArray.h>
 
 using namespace flrd;
 
@@ -100,7 +104,7 @@ bool ViewRenderer::Draw()
 	int nx, ny;
 	view->GetRenderSize(nx, ny);
 
-	MeshDataBuilder mesh_builder(view);
+	MeshListBuilder mesh_builder(view);
 	mesh_builder.build();
 	
 	if (glbin_states.QuerySelection())
@@ -130,7 +134,7 @@ bool ViewRenderer::Draw()
 	if (!view->GetDrawAll())
 		return true;
 
-	view->SetModelView(view->GetDrawMat());
+	view->SetModelView(view->ComputeDrawMat());
 
 	if (glbin_settings.m_test_wiref)
 		DrawGrid();
@@ -255,10 +259,15 @@ bool ViewRenderer::Draw()
 
 void ViewRenderer::DrawDefault()
 {
+	auto view = view_.lock();
+
+	auto canvas_size = view->GetCanvasSize();
+	double dpi_factor = view->GetDpiFactor();
+
 	auto default_buffer = glbin_framebuffer_manager.framebuffer(
 		flvr::FBRole::Canvas,
-		static_cast<int>(std::round(m_canvas_size.w() * m_dpi_factor)),
-		static_cast<int>(std::round(m_canvas_size.h() * m_dpi_factor)),
+		static_cast<int>(std::round(canvas_size.w() * dpi_factor)),
+		static_cast<int>(std::round(canvas_size.h() * dpi_factor)),
 		gstRBCanvasDefault);
 	assert(default_buffer);
 	glbin_framebuffer_manager.bind(default_buffer);
@@ -286,405 +295,93 @@ void ViewRenderer::StartLoopUpdate()
 
 	if (glbin_settings.m_mem_swap)
 	{
-		if (flvr::TextureRenderer::active_view_ > 0 &&
-			flvr::TextureRenderer::active_view_ != Id())
-			return;
-		else
-			flvr::TextureRenderer::active_view_ = Id();
+		auto view = view_.lock();
+		//if (flvr::TextureRenderer::active_view_ > 0 &&
+		//	flvr::TextureRenderer::active_view_ != Id())
+		//	return;
+		//else
+		//	flvr::TextureRenderer::active_view_ = Id();
 
 		int nx, ny;
-		GetRenderSize(nx, ny);
+		view->GetRenderSize(nx, ny);
 		//projection
 		HandleProjection(nx, ny, true);
 		//Transformation
 		HandleCamera(true);
-		glm::mat4 mv_temp = m_mv_mat;
-		m_mv_mat = GetDrawMat();
 
-		PopVolumeList();
-		int total_num = 0;
-		int num_chan;
-		//reset drawn status for all bricks
-		for (auto it = m_vd_pop_list.begin(); it != m_vd_pop_list.end(); ++it)
-		{
-			auto vd = it->lock();
-			if (!vd)
-				continue;
+		ModelViewGuard mvg(*view);
+		view->SetModelView(view->ComputeDrawMat());
 
-			switchLevel(vd.get());
-			vd->SetMatrices(m_mv_mat, m_proj_mat, m_tex_mat);
+		VolumeListBuilder volume_builder(view);
+		volume_builder.build();
 
-			num_chan = 0;
-			flvr::Texture* tex = vd->GetTexture();
-			if (tex)
-			{
-				fluo::Ray view_ray = vd->GetVR()->compute_view();
-				std::vector<flvr::TextureBrick*>* bricks = 0;
-				bricks = tex->get_sorted_bricks(view_ray, !m_persp);
-				if (!bricks || bricks->size() == 0)
-					continue;
-				for (size_t j = 0; j < bricks->size(); j++)
-				{
-					(*bricks)[j]->set_drawn(false);
-					if ((*bricks)[j]->get_priority() > 0 ||
-						!vd->GetVR()->test_against_view((*bricks)[j]->bbox(), m_persp))
-					{
-						(*bricks)[j]->set_disp(false);
-						continue;
-					}
-					else
-						(*bricks)[j]->set_disp(true);
-					total_num++;
-					num_chan++;
-					if (vd->GetRenderMode() == flvr::RenderMode::Mip &&
-						vd->GetShadingEnable())
-						total_num++;
-				}
-			}
-			vd->SetBrickNum(num_chan);
-			if (vd->GetVR())
-				vd->GetVR()->set_done_loop(false);
-		}
+		//int total_num = 0;
+		//int num_chan;
+		////reset drawn status for all bricks
+		//for (auto it = m_vd_pop_list.begin(); it != m_vd_pop_list.end(); ++it)
+		//{
+		//	auto vd = it->lock();
+		//	if (!vd)
+		//		continue;
 
-		std::vector<VolumeLoaderData> queues;
-		if (m_channel_mix_mode == ChannelMixMode::Depth)
-		{
-			std::vector<std::shared_ptr<VolumeData>> list;
-			for (auto it = m_vd_pop_list.begin(); it != m_vd_pop_list.end(); ++it)
-			{
-				auto vd = it->lock();
-				if (!vd || !vd->GetDisp() || !vd->isBrxml())
-					continue;
-				flvr::Texture* tex = vd->GetTexture();
-				if (!tex)
-					continue;
-				std::vector<flvr::TextureBrick*>* bricks = tex->get_bricks();
-				if (!bricks || bricks->size() == 0)
-					continue;
-				list.push_back(vd);
-			}
+		//	switchLevel(vd.get());
+		//	vd->SetMatrices(m_mv_mat, m_proj_mat, m_tex_mat);
 
-			std::vector<VolumeLoaderData> tmp_shade;
-			std::vector<VolumeLoaderData> tmp_shadow;
-			for (auto& vd : list)
-			{
-				flvr::Texture* tex = vd->GetTexture();
-				fluo::Ray view_ray = vd->GetVR()->compute_view();
-				std::vector<flvr::TextureBrick*>* bricks = tex->get_sorted_bricks(view_ray, !m_persp);
-				int mode = vd->GetRenderMode() == flvr::RenderMode::Mip ? 1 : 0;
-				bool shade = (mode == 1 && vd->GetShadingEnable());
-				bool shadow = vd->GetShadowEnable();
-				for (size_t j = 0; j < bricks->size(); ++j)
-				{
-					VolumeLoaderData d = {};
-					flvr::TextureBrick* b = (*bricks)[j];
-					if (b->get_disp())
-					{
-						d.brick = b;
-						d.finfo = tex->GetFileName(b->getID());
-						d.vd = vd.get();
-						if (!b->drawn(mode))
-						{
-							d.mode = mode;
-							queues.push_back(d);
-						}
-						if (shade && !b->drawn(2))
-						{
-							d.mode = 2;
-							tmp_shade.push_back(d);
-						}
-						if (shadow && !b->drawn(3))
-						{
-							d.mode = 3;
-							tmp_shadow.push_back(d);
-						}
-					}
-				}
-			}
-			if (glbin_settings.m_update_order == 1)
-				std::sort(queues.begin(), queues.end(), VolumeLoader::sort_data_dsc);
-			else if (glbin_settings.m_update_order == 0)
-				std::sort(queues.begin(), queues.end(), VolumeLoader::sort_data_asc);
+		//	num_chan = 0;
+		//	flvr::Texture* tex = vd->GetTexture();
+		//	if (tex)
+		//	{
+		//		fluo::Ray view_ray = vd->GetVR()->compute_view();
+		//		std::vector<flvr::TextureBrick*>* bricks = 0;
+		//		bricks = tex->get_sorted_bricks(view_ray, !m_persp);
+		//		if (!bricks || bricks->size() == 0)
+		//			continue;
+		//		for (size_t j = 0; j < bricks->size(); j++)
+		//		{
+		//			(*bricks)[j]->set_drawn(false);
+		//			if ((*bricks)[j]->get_priority() > 0 ||
+		//				!vd->GetVR()->test_against_view((*bricks)[j]->bbox(), m_persp))
+		//			{
+		//				(*bricks)[j]->set_disp(false);
+		//				continue;
+		//			}
+		//			else
+		//				(*bricks)[j]->set_disp(true);
+		//			total_num++;
+		//			num_chan++;
+		//			if (vd->GetRenderMode() == flvr::RenderMode::Mip &&
+		//				vd->GetShadingEnable())
+		//				total_num++;
+		//		}
+		//	}
+		//	vd->SetBrickNum(num_chan);
+		//	if (vd->GetVR())
+		//		vd->GetVR()->set_done_loop(false);
+		//}
 
-			if (!tmp_shade.empty())
-			{
-				if (glbin_settings.m_update_order == 1)
-					std::sort(tmp_shade.begin(), tmp_shade.end(), VolumeLoader::sort_data_dsc);
-				else if (glbin_settings.m_update_order == 0)
-					std::sort(tmp_shade.begin(), tmp_shade.end(), VolumeLoader::sort_data_asc);
-				queues.insert(queues.end(), tmp_shade.begin(), tmp_shade.end());
-			}
-			if (!tmp_shadow.empty())
-			{
-				if (glbin_settings.m_update_order == 1)
-				{
-					int order = glbin_settings.m_update_order;
-					glbin_settings.m_update_order = 0;
-					for (size_t i = 0; i < list.size(); i++)
-					{
-						fluo::Ray view_ray = list[i]->GetVR()->compute_view();
-						list[i]->GetTexture()->set_sort_bricks();
-						list[i]->GetTexture()->get_sorted_bricks(view_ray, !m_persp); //recalculate brick.d_
-						list[i]->GetTexture()->set_sort_bricks();
-					}
-					glbin_settings.m_update_order = order;
-					std::sort(tmp_shadow.begin(), tmp_shadow.end(), VolumeLoader::sort_data_asc);
-				}
-				else if (glbin_settings.m_update_order == 0)
-					std::sort(tmp_shadow.begin(), tmp_shadow.end(), VolumeLoader::sort_data_asc);
-				queues.insert(queues.end(), tmp_shadow.begin(), tmp_shadow.end());
-			}
-		}
-		else if (!m_layer_list.empty())
-		{
-			for (auto it = m_layer_list.rbegin(); it != m_layer_list.rend(); ++it)
-			{
-				if (!(*it))
-					continue;
-				switch ((*it)->IsA())
-				{
-				case 2://volume data (this won't happen now)
-				{
-					auto vd = std::dynamic_pointer_cast<VolumeData>(*it);
-					std::vector<VolumeLoaderData> tmp_shade;
-					std::vector<VolumeLoaderData> tmp_shadow;
-					if (vd && vd->GetDisp() && vd->isBrxml())
-					{
-						flvr::Texture* tex = vd->GetTexture();
-						if (!tex)
-							continue;
-						fluo::Ray view_ray = vd->GetVR()->compute_view();
-						std::vector<flvr::TextureBrick*>* bricks = tex->get_sorted_bricks(view_ray, !m_persp);
-						if (!bricks || bricks->size() == 0)
-							continue;
-						int mode = vd->GetRenderMode() == flvr::RenderMode::Mip ? 1 : 0;
-						bool shade = (mode == 1 && vd->GetShadingEnable());
-						bool shadow = vd->GetShadowEnable();
-						for (size_t j = 0; j < bricks->size(); j++)
-						{
-							VolumeLoaderData d = {};
-							flvr::TextureBrick* b = (*bricks)[j];
-							if (b->get_disp())
-							{
-								d.brick = b;
-								d.finfo = tex->GetFileName(b->getID());
-								d.vd = vd.get();
-								if (!b->drawn(mode))
-								{
-									d.mode = mode;
-									queues.push_back(d);
-								}
-								if (shade && !b->drawn(2))
-								{
-									d.mode = 2;
-									tmp_shade.push_back(d);
-								}
-								if (shadow && !b->drawn(3))
-								{
-									d.mode = 3;
-									tmp_shadow.push_back(d);
-								}
-							}
-						}
-						if (!tmp_shade.empty()) queues.insert(queues.end(), tmp_shade.begin(), tmp_shade.end());
-						if (!tmp_shadow.empty())
-						{
-							if (glbin_settings.m_update_order == 1)
-							{
-								int order = glbin_settings.m_update_order;
-								glbin_settings.m_update_order = 0;
-								fluo::Ray view_ray = vd->GetVR()->compute_view();
-								tex->set_sort_bricks();
-								tex->get_sorted_bricks(view_ray, !m_persp); //recalculate brick.d_
-								tex->set_sort_bricks();
-								glbin_settings.m_update_order = order;
-								std::sort(tmp_shadow.begin(), tmp_shadow.end(), VolumeLoader::sort_data_asc);
-							}
-							queues.insert(queues.end(), tmp_shadow.begin(), tmp_shadow.end());
-						}
-					}
-				}
-				break;
-				case 5://group
-				{
-					std::vector<std::shared_ptr<VolumeData>> list;
-					auto group = std::dynamic_pointer_cast<VolumeGroup>(*it);
-					if (!group->GetDisp())
-						continue;
-					for (int j = group->GetVolumeNum(); j > 0; --j)
-					{
-						auto vd = group->GetVolumeData(j - 1);
-						if (!vd || !vd->GetDisp() || !vd->isBrxml())
-							continue;
-						flvr::Texture* tex = vd->GetTexture();
-						if (!tex)
-							continue;
-						fluo::Ray view_ray = vd->GetVR()->compute_view();
-						std::vector<flvr::TextureBrick*>* bricks = tex->get_sorted_bricks(view_ray, !m_persp);
-						if (!bricks || bricks->size() == 0)
-							continue;
-						list.push_back(vd);
-					}
-					if (list.empty())
-						continue;
+		BrickListBuilder brick_builder(view);
+		brick_builder.build();
 
-					std::vector<VolumeLoaderData> tmp_q;
-					std::vector<VolumeLoaderData> tmp_shade;
-					std::vector<VolumeLoaderData> tmp_shadow;
-					if (group->GetChannelMixMode() == ChannelMixMode::Depth)
-					{
-						for (size_t k = 0; k < list.size(); k++)
-						{
-							auto vd = list[k];
-							flvr::Texture* tex = vd->GetTexture();
-							fluo::Ray view_ray = vd->GetVR()->compute_view();
-							std::vector<flvr::TextureBrick*>* bricks = tex->get_sorted_bricks(view_ray, !m_persp);
-							int mode = vd->GetRenderMode() == flvr::RenderMode::Mip ? 1 : 0;
-							bool shade = (mode == 1 && vd->GetShadingEnable());
-							bool shadow = vd->GetShadowEnable();
-							for (size_t j = 0; j < bricks->size(); j++)
-							{
-								VolumeLoaderData d = {};
-								flvr::TextureBrick* b = (*bricks)[j];
-								if (b->get_disp())
-								{
-									d.brick = b;
-									d.finfo = tex->GetFileName(b->getID());
-									d.vd = vd.get();
-									if (!b->drawn(mode))
-									{
-										d.mode = mode;
-										tmp_q.push_back(d);
-									}
-									if (shade && !b->drawn(2))
-									{
-										d.mode = 2;
-										tmp_shade.push_back(d);
-									}
-									if (shadow && !b->drawn(3))
-									{
-										d.mode = 3;
-										tmp_shadow.push_back(d);
-									}
-								}
-							}
-						}
-						if (!tmp_q.empty())
-						{
-							if (glbin_settings.m_update_order == 1)
-								std::sort(tmp_q.begin(), tmp_q.end(), VolumeLoader::sort_data_dsc);
-							else if (glbin_settings.m_update_order == 0)
-								std::sort(tmp_q.begin(), tmp_q.end(), VolumeLoader::sort_data_asc);
-							queues.insert(queues.end(), tmp_q.begin(), tmp_q.end());
-						}
-						if (!tmp_shade.empty())
-						{
-							if (glbin_settings.m_update_order == 1)
-								std::sort(tmp_shade.begin(), tmp_shade.end(), VolumeLoader::sort_data_dsc);
-							else if (glbin_settings.m_update_order == 0)
-								std::sort(tmp_shade.begin(), tmp_shade.end(), VolumeLoader::sort_data_asc);
-							queues.insert(queues.end(), tmp_shade.begin(), tmp_shade.end());
-						}
-						if (!tmp_shadow.empty())
-						{
-							if (glbin_settings.m_update_order == 1)
-							{
-								int order = glbin_settings.m_update_order;
-								glbin_settings.m_update_order = 0;
-								for (size_t k = 0; k < list.size(); k++)
-								{
-									fluo::Ray view_ray = list[k]->GetVR()->compute_view();
-									list[k]->GetTexture()->set_sort_bricks();
-									list[k]->GetTexture()->get_sorted_bricks(view_ray, !m_persp); //recalculate brick.d_
-									list[k]->GetTexture()->set_sort_bricks();
-								}
-								glbin_settings.m_update_order = order;
-								std::sort(tmp_shadow.begin(), tmp_shadow.end(), VolumeLoader::sort_data_asc);
-							}
-							else if (glbin_settings.m_update_order == 0)
-								std::sort(tmp_shadow.begin(), tmp_shadow.end(), VolumeLoader::sort_data_asc);
-							queues.insert(queues.end(), tmp_shadow.begin(), tmp_shadow.end());
-						}
-					}
-					else
-					{
-						for (size_t j = 0; j < list.size(); j++)
-						{
-							auto vd = list[j];
-							flvr::Texture* tex = vd->GetTexture();
-							fluo::Ray view_ray = vd->GetVR()->compute_view();
-							std::vector<flvr::TextureBrick*>* bricks = tex->get_sorted_bricks(view_ray, !m_persp);
-							int mode = vd->GetRenderMode() == flvr::RenderMode::Mip ? 1 : 0;
-							bool shade = (mode == 1 && vd->GetShadingEnable());
-							bool shadow = vd->GetShadowEnable();
-							for (size_t k = 0; k < bricks->size(); k++)
-							{
-								VolumeLoaderData d = {};
-								flvr::TextureBrick* b = (*bricks)[k];
-								if (b->get_disp())
-								{
-									d.brick = b;
-									d.finfo = tex->GetFileName(b->getID());
-									d.vd = vd.get();
-									if (!b->drawn(mode))
-									{
-										d.mode = mode;
-										queues.push_back(d);
-									}
-									if (shade && !b->drawn(2))
-									{
-										d.mode = 2;
-										tmp_shade.push_back(d);
-									}
-									if (shadow && !b->drawn(3))
-									{
-										d.mode = 3;
-										tmp_shadow.push_back(d);
-									}
-								}
-							}
-							if (!tmp_shade.empty()) queues.insert(queues.end(), tmp_shade.begin(), tmp_shade.end());
-							if (!tmp_shadow.empty())
-							{
-								if (glbin_settings.m_update_order == 1)
-								{
-									int order = glbin_settings.m_update_order;
-									glbin_settings.m_update_order = 0;
-									fluo::Ray view_ray = vd->GetVR()->compute_view();
-									tex->set_sort_bricks();
-									tex->get_sorted_bricks(view_ray, !m_persp); //recalculate brick.d_
-									tex->set_sort_bricks();
-									glbin_settings.m_update_order = order;
-									std::sort(tmp_shadow.begin(), tmp_shadow.end(), VolumeLoader::sort_data_asc);
-								}
-								queues.insert(queues.end(), tmp_shadow.begin(), tmp_shadow.end());
-							}
-						}
-					}
+		//if (queues.size() > 0 /*&& !m_interactive*/)
+		//{
+		//	glbin_vol_loader.Set(queues);
+		//	glbin_vol_loader.SetMemoryLimitByte((long long)flvr::TextureRenderer::mainmem_buf_size_ * 1024LL * 1024LL);
+		//	flvr::TextureRenderer::set_load_on_main_thread(false);
+		//	glbin_vol_loader.Run();
+		//}
 
-				}
-				break;
-				}
-			}
-		}
-
-		if (queues.size() > 0 /*&& !m_interactive*/)
-		{
-			glbin_vol_loader.Set(queues);
-			glbin_vol_loader.SetMemoryLimitByte((long long)flvr::TextureRenderer::mainmem_buf_size_ * 1024LL * 1024LL);
-			flvr::TextureRenderer::set_load_on_main_thread(false);
-			glbin_vol_loader.Run();
-		}
-
-		if (total_num > 0)
-		{
-			flvr::TextureRenderer::set_update_loop();
-			if (m_draw_type == 1)
-				flvr::TextureRenderer::set_total_brick_num(total_num);
-			else if (m_draw_type == 2)
-				flvr::TextureRenderer::set_total_brick_num(total_num * (glbin_settings.m_peeling_layers + 1));
-			flvr::TextureRenderer::reset_done_current_chan();
-		}
+		//if (total_num > 0)
+		//{
+		//	flvr::TextureRenderer::set_update_loop();
+		//	if (m_draw_type == 1)
+		//		flvr::TextureRenderer::set_total_brick_num(total_num);
+		//	else if (m_draw_type == 2)
+		//		flvr::TextureRenderer::set_total_brick_num(total_num * (glbin_settings.m_peeling_layers + 1));
+		//	flvr::TextureRenderer::reset_done_current_chan();
+		//}
+		auto bricks = view->GetBrickList();
+		if (bricks.size())
+			view->SetUpdateLoopRunning(true);
 	}
 }
 
@@ -693,7 +390,9 @@ void ViewRenderer::HaltLoopUpdate()
 {
 	if (glbin_settings.m_mem_swap)
 	{
-		flvr::TextureRenderer::reset_update_loop();
+		auto view = view_.lock();
+		if (view)
+			view->SetUpdateLoopRunning(false);
 	}
 }
 
@@ -1023,6 +722,14 @@ void ViewRenderer::HandleCamera(bool vr)
 		glm::mat4 rot4(rot3);
 		m_mv_mat = rot4 * glm::lookAt(eye, center, up);
 	}
+}
+
+void ViewRenderer::DrawViewQuad()
+{
+	auto quad_va =
+		glbin_vertex_array_manager.vertex_array(flvr::VAType::VA_Norm_Square);
+	assert(quad_va);
+	quad_va->draw();
 }
 
 void ViewRenderer::DrawGradBg()

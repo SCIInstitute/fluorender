@@ -69,6 +69,7 @@ class TrackGroup;
 class RenderMixModeGuard;
 namespace flvr
 {
+	class DataBrick;
 	class MultiVolumeRenderer;
 	class TextRenderer;
 	enum class FaceWinding : int;
@@ -117,6 +118,7 @@ enum class InteractiveMode : int
 	CropFrame,			//16-edit crop frame
 	CenterClick			//17-center render view on click
 };
+
 class RenderView : public TreeLayer
 {
 public:
@@ -134,11 +136,19 @@ public:
 	//reload volume list
 	void SetVolumeListDirty(bool bval = true) { m_volume_list_dirty = bval; }
 	bool GetVolumeListDirty() { return m_volume_list_dirty; }
-	std::vector<VolumeData*>& GetVolumeList() { return m_volume_list; }
+	std::vector<std::weak_ptr<VolumeData>>& GetVolumeList() { return m_volume_list; }
 	//reload mesh list
 	void SetMeshListDirty(bool bval = true) { m_mesh_list_dirty = bval; }
 	bool GetMeshListDirty() { return m_mesh_list_dirty; }
-	std::vector<MeshData*>& GetMeshList() { return m_mesh_list; }
+	std::vector<std::weak_ptr<MeshData>>& GetMeshList() { return m_mesh_list; }
+
+	//brick list
+	void SetCurrentBrick(size_t idx) { m_current_brick = idx; }
+	size_t GetCurrentBrick() const { return m_current_brick; }
+	bool BrickListFinished() const { return m_current_brick + 1 >= m_brick_list.size(); }
+	std::vector<std::weak_ptr<flvr::DataBrick>>& GetBrickList() { return m_brick_list; }
+	void SetUpdateLoopRunning(bool bval = true) { m_update_loop_running = bval; }
+	bool GetUpdateLoopRunning() const { return m_update_loop_running; }
 
 	//openxr
 	bool GetUseOpenXr() const { return m_use_openxr; }
@@ -162,12 +172,12 @@ public:
 	glm::mat4 GetModelView() const { return m_mv_mat; }
 	void SetProjection(const glm::mat4& mat) { m_proj_mat = mat; }
 	glm::mat4 GetProjection() const { return m_proj_mat; }
-	glm::mat4 GetObjectMat() const;
-	glm::mat4 GetDrawMat() const;
-	glm::mat4 GetInvtMat() const;
-	glm::mat4 GetDrawWorldMat() const;
-	fluo::Transform GetInvOffsetMat() const;
-	fluo::Vector GetSide() const;
+	fluo::Transform GetInvOffsetMat() const { return m_offset_tf; };
+	glm::mat4 ComputeObjectMat() const;
+	glm::mat4 ComputeDrawMat() const;
+	glm::mat4 ComputeInverseMat() const;
+	glm::mat4 ComputeDrawWorldMat() const;
+	fluo::Vector ComputeSideVec() const;
 
 	//interactive mode
 	InteractiveMode GetInteractiveMode() const { return m_int_mode; }
@@ -197,6 +207,7 @@ public:
 	void GetRenderSize(int& nx, int& ny) const;
 	void SetClient(int x, int y, int w, int h) { m_client_x = x; m_client_y = y; m_client_w = w; m_client_h = h; }
 	void SetDpiFactor(double factor) { m_dpi_factor = factor; }
+	double GetDpiFactor() const { return m_dpi_factor; }
 	std::string GetOGLVersion() const;
 
 	//recalculate view according to object bounds
@@ -262,7 +273,6 @@ public:
 	void MoveMeshfromtoGroup(const std::wstring &src_group_name, const std::wstring &dst_group_name, const std::wstring &src_name, const std::wstring &dst_name);
 	//
 	void PopVolumeList();
-	void PopMeshList();
 	//reorganize layers in view
 	void OrganizeLayers();
 	//randomize color
@@ -600,9 +610,14 @@ private:
 	std::vector<std::shared_ptr<TreeLayer>> m_layer_list;
 	//linearized lists of data
 	bool m_volume_list_dirty = true;
-	std::vector<VolumeData*> m_volume_list;
+	std::vector<std::weak_ptr<VolumeData>> m_volume_list;
 	bool m_mesh_list_dirty = true;
-	std::vector<MeshData*> m_mesh_list;
+	std::vector<std::weak_ptr<MeshData>> m_mesh_list;
+
+	//brick list for streamed rendering
+	std::vector<std::weak_ptr<flvr::DataBrick>> m_brick_list;
+	size_t m_current_brick = 0;
+	bool m_update_loop_running = false;
 
 	void* m_hWnd;
 	RenderViewPanel* m_render_view_panel;
@@ -830,8 +845,6 @@ private:
 	std::shared_ptr<flvr::Framebuffer> GetDataFramebuffer() const;
 	void DrawDataFramebuffer();
 
-	//draw quad for framebuffer texture
-	void DrawViewQuad();
 
 	//draw calls used internally
 	//different modes
@@ -951,5 +964,25 @@ private:
 	RenderView& m_view;
 	ChannelMixMode m_old_mode;
 };
+
+class ModelViewGuard
+{
+public:
+	explicit ModelViewGuard(RenderView& view)
+		: view_(view),
+		saved_(view.GetModelView())
+	{
+	}
+
+	~ModelViewGuard()
+	{
+		view_.SetModelView(saved_);
+	}
+
+private:
+	RenderView& view_;
+	glm::mat4 saved_;
+};
+
 
 #endif//_RENDERVIEW_H_

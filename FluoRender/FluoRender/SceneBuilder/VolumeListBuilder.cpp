@@ -25,27 +25,52 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 */
-#ifndef TreeLayerBuilder_h
-#define TreeLayerBuilder_h
 
-#include <string>
-#include <memory>
+#include <VolumeListBuilder.h>
+#include <RenderView.h>
+#include <VolumeData.h>
+#include <VolumeGroup.h>
 
-class RenderView;
-class TreeLayerBuilder
+void VolumeListBuilder::build()
 {
-public:
-	TreeLayerBuilder(const std::shared_ptr<RenderView>& view) :
-		view_(view)
+	auto view = view_.lock();
+	if (!view)
+		return;
+
+	if (!view->GetVolumeListDirty())
+		return;
+
+	auto vol_list = view->GetVolumeList();
+	auto layer_list = view->GetLayerList();
+	vol_list.clear();
+
+	for (auto& it : layer_list)
 	{
+		if (!it)
+			return;
+		switch (it->IsA())
+		{
+		case 2://volume data
+		{
+			auto vd = std::dynamic_pointer_cast<VolumeData>(it);
+			if (vd->GetDisp())
+				vol_list.push_back(vd);
+		}
+		break;
+		case 5://volume group
+		{
+			auto group = std::dynamic_pointer_cast<VolumeGroup>(it);
+			if (!group->GetDisp())
+				continue;
+			for (int j = 0; j < group->GetVolumeNum(); j++)
+			{
+				if (group->GetVolumeData(j) &&
+					group->GetVolumeData(j)->GetDisp())
+					vol_list.push_back(group->GetVolumeData(j));
+			}
+		}
+		break;
+		}
 	}
-	virtual ~TreeLayerBuilder() = default;
-
-	virtual void build() = 0;
-	virtual std::string type() const = 0;
-
-protected:
-	std::weak_ptr<RenderView> view_;
-};
-
-#endif//TreeLayerBuilder_h
+	view->SetVolumeListDirty(false);
+}

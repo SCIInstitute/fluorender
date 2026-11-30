@@ -2048,15 +2048,6 @@ void RenderView::PopVolumeList()
 	m_vd_pop_dirty = false;
 }
 
-//get populated mesh list
-//stored in m_md_pop_list
-void RenderView::PopMeshList()
-{
-	if (!m_md_pop_dirty)
-		return;
-
-}
-
 //organize layers in view
 //put all volume data under view into last group of the view
 //if no group in view
@@ -3852,7 +3843,7 @@ void RenderView::SetCellList(flrd::CelpList& list)
 	*m_cell_list = list;
 }
 
-glm::mat4 RenderView::GetObjectMat() const
+glm::mat4 RenderView::ComputeObjectMat() const
 {
 	glm::mat4 obj_mat = m_mv_mat;
 	//translate object
@@ -3895,7 +3886,7 @@ glm::mat4 RenderView::GetObjectMat() const
 	return obj_mat;
 }
 
-glm::mat4 RenderView::GetDrawMat() const
+glm::mat4 RenderView::ComputeDrawMat() const
 {
 	glm::mat4 drw_mat = m_mv_mat;
 	//translate object
@@ -3938,7 +3929,7 @@ glm::mat4 RenderView::GetDrawMat() const
 	return drw_mat;
 }
 
-glm::mat4 RenderView::GetInvtMat() const
+glm::mat4 RenderView::ComputeInverseMat() const
 {
 	glm::mat4 inv_mat = m_mv_mat;
 	//translate object
@@ -3981,7 +3972,7 @@ glm::mat4 RenderView::GetInvtMat() const
 	return inv_mat;
 }
 
-glm::mat4 RenderView::GetDrawWorldMat() const
+glm::mat4 RenderView::ComputeDrawWorldMat() const
 {
 	glm::mat4 drw_mat = m_mv_mat;
 	//translate object
@@ -4003,12 +3994,7 @@ glm::mat4 RenderView::GetDrawWorldMat() const
 	return drw_mat;
 }
 
-fluo::Transform RenderView::GetInvOffsetMat() const
-{
-	return m_offset_tf;
-}
-
-fluo::Vector RenderView::GetSide() const
+fluo::Vector RenderView::ComputeSideVec() const
 {
 	m_cam_head = -m_cam_trans;
 	m_cam_head.normalize();
@@ -4107,14 +4093,6 @@ void RenderView::DrawDataFramebuffer()
 	img_shader->unbind();
 	data_buffer->unbind_texture(flvr::AttachmentPoint::Color(0));
 
-}
-
-void RenderView::DrawViewQuad()
-{
-	auto quad_va =
-		glbin_vertex_array_manager.vertex_array(flvr::VAType::VA_Norm_Square);
-	assert(quad_va);
-	quad_va->draw();
 }
 
 //draw the volume data only
