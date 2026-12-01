@@ -25,27 +25,11 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 */
-#ifndef BrickListBuilder_h
-#define BrickListBuilder_h
 
-#include <ListBuilder.h>
+#include <DrawBrickTask.h>
 
-class BrickListBuilder : public ListBuilder
+using namespace flvr;
+
+void DrawBrickTask::execute()
 {
-public:
-	BrickListBuilder(const std::shared_ptr<RenderView>& view) :
-		ListBuilder(view)
-	{
-	}
-
-	virtual void build() override;
-	virtual std::string type() const override
-	{
-		return "BrickListBuilder";
-	}
-
-	void buildLayered();
-	void buildDepth();
-};
-
-#endif//BrickListBuilder_h
+}

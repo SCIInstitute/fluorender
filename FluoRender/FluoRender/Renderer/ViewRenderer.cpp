@@ -36,7 +36,7 @@ DEALINGS IN THE SOFTWARE.
 #include <SettingDlgAgent.h>
 #include <MeshListBuilder.h>
 #include <VolumeListBuilder.h>
-#include <BrickListBuilder.h>
+#include <RenderTaskBuilder.h>
 #include <GlobalStates.h>
 #include <Framebuffer.h>
 #include <BaseXrRenderer.h>
@@ -44,6 +44,7 @@ DEALINGS IN THE SOFTWARE.
 #include <CurrentObjects.h>
 #include <ImgShader.h>
 #include <VertexArray.h>
+#include <image_capture_factory.h>
 
 using namespace flrd;
 
@@ -59,7 +60,7 @@ void ViewRenderer::render()
 	m_resizing = context_->resizing;
 	if (context_->restartLoop)
 		StartLoopUpdate();
-	SetSortBricks();
+	view->SetSortBricks();
 	glbin_lg_renderer.SetUpdating(context_->lgChanged);
 	Draw();
 	DrawDefault();
@@ -99,7 +100,7 @@ bool ViewRenderer::Draw()
 	}
 
 	if (m_resizing)
-		view->m_retain_finalbuffer = false;
+		view->SetRetainFinalBuffer(false);
 
 	int nx, ny;
 	view->GetRenderSize(nx, ny);
@@ -172,7 +173,7 @@ bool ViewRenderer::Draw()
 		DrawCropFrame();
 
 	//draw info
-	if (view->m_draw_info & INFO_DISP)
+	if (view->GetDrawInfo() & INFO_DISP)
 		DrawInfo(nx, ny, m_interactive);
 
 	InteractiveMode int_mode = view->GetInteractiveMode();
@@ -287,12 +288,6 @@ void ViewRenderer::DrawDefault()
 //start loop update
 void ViewRenderer::StartLoopUpdate()
 {
-	////this is for debug_ds, comment when done
-	//if (TextureRenderer::get_mem_swap() &&
-	//  TextureRenderer::get_start_update_loop() &&
-	//  !TextureRenderer::get_done_update_loop())
-	//  return;
-
 	if (glbin_settings.m_mem_swap)
 	{
 		auto view = view_.lock();
@@ -359,8 +354,8 @@ void ViewRenderer::StartLoopUpdate()
 		//		vd->GetVR()->set_done_loop(false);
 		//}
 
-		BrickListBuilder brick_builder(view);
-		brick_builder.build();
+		RenderTaskBuilder task_builder(view);
+		task_builder.build();
 
 		//if (queues.size() > 0 /*&& !m_interactive*/)
 		//{
@@ -379,9 +374,12 @@ void ViewRenderer::StartLoopUpdate()
 		//		flvr::TextureRenderer::set_total_brick_num(total_num * (glbin_settings.m_peeling_layers + 1));
 		//	flvr::TextureRenderer::reset_done_current_chan();
 		//}
-		auto bricks = view->GetBrickList();
-		if (bricks.size())
+		auto tasks = view->GetTaskList();
+		if (tasks.size())
+		{
+			view->SetUpdateLoopStarted(true);
 			view->SetUpdateLoopRunning(true);
+		}
 	}
 }
 
@@ -396,42 +394,32 @@ void ViewRenderer::HaltLoopUpdate()
 	}
 }
 
-//sort bricks after view changes
-void ViewRenderer::SetSortBricks()
-{
-	PopVolumeList();
-
-	for (auto it = m_vd_pop_list.begin(); it != m_vd_pop_list.end(); ++it)
-	{
-		auto vd = it->lock();
-		if (vd && vd->GetTexture())
-			vd->GetTexture()->set_sort_bricks();
-	}
-}
-
 //pre-draw processings
 void ViewRenderer::PreDraw()
 {
 	//skip if not done with loop
 	if (glbin_settings.m_mem_swap)
 	{
-		if (m_pre_draw)
-			m_pre_draw = false;
-		else
-			return;
+		auto view = view_.lock();
+		if (view && view->GetPreDraw())
+			view->SetPreDraw(false);
 	}
 }
 
 void ViewRenderer::PostDraw()
 {
+	auto view = view_.lock();
+	if (!view)
+		return;
+
 	//skip if not done with loop
 	if (glbin_settings.m_mem_swap &&
-		flvr::TextureRenderer::get_start_update_loop() &&
-		!flvr::TextureRenderer::get_done_update_loop())
+		view->GetUpdateLoopStarted() &&
+		view->GetUpdateLoopRunning())
 		return;
 
 	//output animations
-	if (m_capture && !m_cap_file.empty())
+	if (view->GetCapture())
 	{
 		//capture
 		int chann = glbin_settings.m_save_alpha ? 4 : 3;
@@ -439,7 +427,7 @@ void ViewRenderer::PostDraw()
 		float dpi = static_cast<float>(glbin_settings.m_dpi);
 		int x, y, w, h;
 		void* image = 0;
-		std::wstring cap_file = m_cap_file;
+		std::wstring cap_file = view->GetCaptureFile();
 		if (glbin_settings.m_hologram_mode == 2)
 		{
 			ReadPixelsQuilt(chann, fp32, x, y, w, h, &image);
@@ -447,7 +435,7 @@ void ViewRenderer::PostDraw()
 			Size2D layout = glbin_lg_renderer.GetQuiltLayout();
 			double aspect = glbin_lg_renderer.GetAspect();
 			cap_file = APPEND_QUILT_INFO(
-				m_cap_file,
+				cap_file,
 				layout.w(),
 				layout.h(),
 				aspect);
@@ -483,7 +471,7 @@ void ViewRenderer::PostDraw()
 		if (image)
 			delete[]image;
 
-		m_capture = false;
+		view->SetCapture(false);
 		glbin_states.m_capture = false;
 	}
 }
@@ -2148,5 +2136,110 @@ void ViewRenderer::ResetEnlarge()
 		m_gl_size = m_size;
 
 	glbin_refresh_scheduler_manager.requestDraw(DrawRequest("Reset enlarge refresh", { static_cast<int>(m_id) }));
+}
+
+//read pixels
+void ViewRenderer::ReadPixels(
+	int chann, bool fp32,
+	int& x, int& y, int& w, int& h,
+	void** image)
+{
+	if (m_draw_frame)
+	{
+		if (m_enlarge)
+		{
+			x = static_cast<int>(std::round(glbin_moviemaker.GetCropX() * m_enlarge_scale));
+			y = static_cast<int>(std::round(glbin_moviemaker.GetCropY() * m_enlarge_scale));
+			w = static_cast<int>(std::round(glbin_moviemaker.GetCropW() * m_enlarge_scale));
+			h = static_cast<int>(std::round(glbin_moviemaker.GetCropH() * m_enlarge_scale));
+		}
+		else
+		{
+			x = glbin_moviemaker.GetCropX();
+			y = glbin_moviemaker.GetCropY();
+			w = glbin_moviemaker.GetCropW();
+			h = glbin_moviemaker.GetCropH();
+		}
+	}
+	else
+	{
+		x = 0;
+		y = 0;
+		w = m_gl_size.w();
+		h = m_gl_size.h();
+	}
+
+	if (fp32)
+		*image = new float[w * h * chann];
+	else
+		*image = new unsigned char[w * h * chann];
+
+	if (m_enlarge || fp32)
+	{
+		auto data_buffer = GetDataFramebuffer();
+		assert(data_buffer);
+		//draw the final buffer to itself
+		data_buffer->set_blend_enabled(0, true);
+		data_buffer->set_blend_func(0,
+			flvr::BlendFactor::One, flvr::BlendFactor::OneMinusSrcAlpha,
+			flvr::BlendFactor::One, flvr::BlendFactor::OneMinusSrcAlpha);
+		data_buffer->set_depth_test_enabled(false);
+		auto guard = glbin_framebuffer_manager.bind_scoped(data_buffer);
+		data_buffer->bind_texture(flvr::AttachmentPoint::Color(0), 0);
+
+		//2d adjustment
+		auto img_shader = glbin_shader_manager.shader(gstImgShader,
+			flvr::ShaderParams::Img(IMG_SHDR_BLEND_BRIGHT_BACKGROUND_HDR, 0));
+		assert(img_shader);
+		img_shader->bind();
+
+		img_shader->setLocalParam(0, m_gamma.r(), m_gamma.g(), m_gamma.b(), 1.0);
+		img_shader->setLocalParam(1, m_brightness.r(), m_brightness.g(), m_brightness.b(), 1.0);
+		img_shader->setLocalParam(2, m_hdr.r(), m_hdr.g(), m_hdr.b(), 0.0);
+		//2d adjustment
+
+		DrawViewQuad();
+
+		img_shader->unbind();
+		data_buffer->unbind_texture(flvr::AttachmentPoint::Color(0));
+		data_buffer->read(x, y, w, h,
+			flvr::AttachmentPoint::Color(0),
+			chann == 3 ? GL_RGB : GL_RGBA,
+			fp32 ? GL_FLOAT : GL_UNSIGNED_BYTE, *image);
+	}
+	else
+	{
+		auto base_buffer =
+			glbin_framebuffer_manager.framebuffer(gstRBViewBase);
+		assert(base_buffer);
+		base_buffer->read(x, y, w, h,
+			flvr::AttachmentPoint::Color(0),
+			chann == 3 ? GL_RGB : GL_RGBA,
+			fp32 ? GL_FLOAT : GL_UNSIGNED_BYTE, *image);
+	}
+}
+
+void ViewRenderer::ReadPixelsQuilt(
+	int chann, bool fp32,
+	int& x, int& y, int& w, int& h,
+	void** image)
+{
+	auto quilt_buffer =
+		glbin_framebuffer_manager.framebuffer(gstRBQuilt);
+	assert(quilt_buffer);
+
+	x = 0;
+	y = 0;
+	Size2D size = glbin_lg_renderer.GetQuiltSize();
+	w = size.w();
+	h = size.h();
+	if (fp32)
+		*image = new float[w * h * chann];
+	else
+		*image = new unsigned char[w * h * chann];
+	quilt_buffer->read(x, y, w, h,
+		flvr::AttachmentPoint::Color(0),
+		chann == 3 ? GL_RGB : GL_RGBA,
+		fp32 ? GL_FLOAT : GL_UNSIGNED_BYTE, *image);
 }
 

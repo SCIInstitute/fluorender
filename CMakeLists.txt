@@ -1223,6 +1223,13 @@ file(GLOB raw_src FluoRender/FluoRender/Raw/*.cpp)
 add_library(RAW_LIB STATIC
   ${raw_hdr} ${raw_src})
 
+# Render_Task
+include_directories(${FluoRender_SOURCE_DIR}/FluoRender/FluoRender/Renderer/Task)
+file(GLOB ren_task_hdr FluoRender/FluoRender/Renderer/Task/*.h)
+file(GLOB ren_task_src FluoRender/FluoRender/Renderer/Task/*.cpp)
+add_library(RENDER_TASK_LIB STATIC
+  ${ren_task_hdr} ${ren_task_src})
+
 # Renderer
 include_directories(${FluoRender_SOURCE_DIR}/FluoRender/FluoRender/Renderer)
 file(GLOB renderer_hdr FluoRender/FluoRender/Renderer/*.h)
@@ -1251,13 +1258,6 @@ file(GLOB scn_hdr FluoRender/FluoRender/Scene/*.h)
 add_library(SCENE_LIB STATIC
   ${scn_src} ${scn_hdr})
 
-# SceneBuilder
-include_directories(${FluoRender_SOURCE_DIR}/FluoRender/FluoRender/SceneBuilder)
-file(GLOB sbd_src FluoRender/FluoRender/SceneBuilder/*.cpp)
-file(GLOB sbd_hdr FluoRender/FluoRender/SceneBuilder/*.h)
-add_library(SCENE_BUILDER_LIB STATIC
-  ${sbd_src} ${sbd_hdr})
-
 # Script
 include_directories(${FluoRender_SOURCE_DIR}/FluoRender/FluoRender/Script)
 file(GLOB scr_src FluoRender/FluoRender/Script/*.cpp)
@@ -1271,6 +1271,13 @@ file(GLOB sel_src FluoRender/FluoRender/Selection/*.cpp)
 file(GLOB sel_hdr FluoRender/FluoRender/Selection/*.h)
 add_library(SELECTION_LIB STATIC
   ${sel_src} ${sel_hdr})
+
+# Serialize
+include_directories(${FluoRender_SOURCE_DIR}/FluoRender/FluoRender/Serialize)
+file(GLOB ser_src FluoRender/FluoRender/Serialize/*.cpp)
+file(GLOB ser_hdr FluoRender/FluoRender/Serialize/*.h)
+add_library(SERIALIZE_LIB STATIC
+  ${ser_src} ${ser_hdr})
 
 # Timer
 include_directories(${FluoRender_SOURCE_DIR}/FluoRender/FluoRender/Timer)
@@ -1607,6 +1614,8 @@ target_link_libraries(PYTHON_LIB PRIVATE
 
 # Raw
 
+# Render Task
+
 # Renderer
 target_include_directories(RENDERER_LIB PRIVATE
   ${FREETYPE_INCLUDE_DIRS}
@@ -1615,6 +1624,8 @@ target_include_directories(RENDERER_LIB PRIVATE
 target_link_libraries(RENDERER_LIB PRIVATE
   ${FREETYPE_LIBRARIES}
 )
+
+# Renderer Mesh
 
 # Renderer Volume
 target_include_directories(RENDERER_VOLUME_LIB PRIVATE
@@ -1851,13 +1862,14 @@ target_link_libraries(FluoRender PRIVATE
     PROJECT_LIB
     PYTHON_LIB
     RAW_LIB
+    RENDER_TASK
     RENDERER_LIB
     RENDERER_MESH_LIB
     RENDERER_VOLUME_LIB
     SCENE_LIB
-    SCENE_BUILDER_LIB
     SCRIPT_LIB
     SELECTION_LIB
+    SERIALIZE_LIB
     TIMER_LIB
     TRACKING_LIB
     TRAINER_LIB

@@ -29,6 +29,7 @@ DEALINGS IN THE SOFTWARE.
 #include <RenderView.h>
 #include <Global.h>
 #include <Tokens.h>
+#include <VolumePyramid.h>
 #include <MainSettings.h>
 #include <MainFrame.h>
 #include <RenderViewPanel.h>
@@ -539,6 +540,38 @@ void RenderView::Init()
 	m_frame_timer.start();
 
 	m_render_init = true;
+}
+
+void RenderView::SetSortBricks()
+{
+	for (auto& it : m_volume_list)
+	{
+		if (auto vd = it.lock())
+		{
+			auto pyramid = vd->GetPyramid();
+			if (pyramid)
+				pyramid->set_sort_bricks();
+		}
+	}
+}
+
+fluo::Ray RenderView::GetViewRay() const
+{
+	fluo::Transform field_trans;
+	field_trans.load_identity();
+	double mvmat[16] =
+	{ m_mv_mat[0][0], m_mv_mat[0][1], m_mv_mat[0][2], m_mv_mat[0][3],
+	 m_mv_mat[1][0], m_mv_mat[1][1], m_mv_mat[1][2], m_mv_mat[1][3],
+	 m_mv_mat[2][0], m_mv_mat[2][1], m_mv_mat[2][2], m_mv_mat[2][3],
+	 m_mv_mat[3][0], m_mv_mat[3][1], m_mv_mat[3][2], m_mv_mat[3][3] };
+
+	// index space view direction
+	fluo::Vector v = field_trans.project(fluo::Vector(-mvmat[2], -mvmat[6], -mvmat[10]));
+	v.safe_normalize();
+	fluo::Transform mv;
+	mv.set_trans(mvmat);
+	fluo::Point p = field_trans.unproject(mv.unproject(fluo::Point(0, 0, 0)));
+	return fluo::Ray(p, v);
 }
 
 std::string RenderView::GetBufferName(const std::string& base, int sn) const
@@ -3730,111 +3763,6 @@ void RenderView::SetEnlargeScale(double value)
 	}
 	else
 		m_gl_size = m_size;
-}
-
-//read pixels
-void RenderView::ReadPixels(
-	int chann, bool fp32,
-	int &x, int &y, int &w, int &h,
-	void** image)
-{
-	if (m_draw_frame)
-	{
-		if (m_enlarge)
-		{
-			x = static_cast<int>(std::round(glbin_moviemaker.GetCropX() * m_enlarge_scale));
-			y = static_cast<int>(std::round(glbin_moviemaker.GetCropY() * m_enlarge_scale));
-			w = static_cast<int>(std::round(glbin_moviemaker.GetCropW() * m_enlarge_scale));
-			h = static_cast<int>(std::round(glbin_moviemaker.GetCropH() * m_enlarge_scale));
-		}
-		else
-		{
-			x = glbin_moviemaker.GetCropX();
-			y = glbin_moviemaker.GetCropY();
-			w = glbin_moviemaker.GetCropW();
-			h = glbin_moviemaker.GetCropH();
-		}
-	}
-	else
-	{
-		x = 0;
-		y = 0;
-		w = m_gl_size.w();
-		h = m_gl_size.h();
-	}
-
-	if (fp32)
-		*image = new float[w*h*chann];
-	else
-		*image = new unsigned char[w*h*chann];
-
-	if (m_enlarge || fp32)
-	{
-		auto data_buffer = GetDataFramebuffer();
-		assert(data_buffer);
-		//draw the final buffer to itself
-		data_buffer->set_blend_enabled(0, true);
-		data_buffer->set_blend_func(0,
-			flvr::BlendFactor::One, flvr::BlendFactor::OneMinusSrcAlpha,
-			flvr::BlendFactor::One, flvr::BlendFactor::OneMinusSrcAlpha);
-		data_buffer->set_depth_test_enabled(false);
-		auto guard = glbin_framebuffer_manager.bind_scoped(data_buffer);
-		data_buffer->bind_texture(flvr::AttachmentPoint::Color(0), 0);
-
-		//2d adjustment
-		auto img_shader = glbin_shader_manager.shader(gstImgShader,
-			flvr::ShaderParams::Img(IMG_SHDR_BLEND_BRIGHT_BACKGROUND_HDR, 0));
-		assert(img_shader);
-		img_shader->bind();
-
-		img_shader->setLocalParam(0, m_gamma.r(), m_gamma.g(), m_gamma.b(), 1.0);
-		img_shader->setLocalParam(1, m_brightness.r(), m_brightness.g(), m_brightness.b(), 1.0);
-		img_shader->setLocalParam(2, m_hdr.r(), m_hdr.g(), m_hdr.b(), 0.0);
-		//2d adjustment
-
-		DrawViewQuad();
-
-		img_shader->unbind();
-		data_buffer->unbind_texture(flvr::AttachmentPoint::Color(0));
-		data_buffer->read(x, y, w, h,
-			flvr::AttachmentPoint::Color(0),
-			chann == 3 ? GL_RGB : GL_RGBA,
-			fp32 ? GL_FLOAT : GL_UNSIGNED_BYTE, *image);
-	}
-	else
-	{
-		auto base_buffer =
-			glbin_framebuffer_manager.framebuffer(gstRBViewBase);
-		assert(base_buffer);
-		base_buffer->read(x, y, w, h,
-			flvr::AttachmentPoint::Color(0),
-			chann == 3 ? GL_RGB : GL_RGBA,
-			fp32 ? GL_FLOAT : GL_UNSIGNED_BYTE, *image);
-	}
-}
-
-void RenderView::ReadPixelsQuilt(
-	int chann, bool fp32,
-	int& x, int& y, int& w, int& h,
-	void** image)
-{
-	auto quilt_buffer =
-		glbin_framebuffer_manager.framebuffer(gstRBQuilt);
-	assert(quilt_buffer);
-
-	x = 0;
-	y = 0;
-	Size2D size = glbin_lg_renderer.GetQuiltSize();
-	w = size.w();
-	h = size.h();
-	if (fp32)
-		*image = new float[w*h*chann];
-	else
-		*image = new unsigned char[w*h*chann];
-	quilt_buffer->read(x, y, w, h,
-		flvr::AttachmentPoint::Color(0),
-		chann == 3 ? GL_RGB : GL_RGBA,
-		fp32 ? GL_FLOAT : GL_UNSIGNED_BYTE, *image);
 }
 
 //set cell list

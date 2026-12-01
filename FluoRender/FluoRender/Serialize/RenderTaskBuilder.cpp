@@ -26,12 +26,14 @@ FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 */
 
-#include <BrickListBuilder.h>
+#include <RenderTaskBuilder.h>
 #include <RenderView.h>
 #include <VolumeData.h>
 #include <VolumeGroup.h>
+#include <VolumePyramid.h>
+#include <DrawBrickTask.h>
 
-void BrickListBuilder::build()
+void RenderTaskBuilder::build()
 {
 	auto view = view_.lock();
 	if (!view)
@@ -50,8 +52,13 @@ void BrickListBuilder::build()
 	view->SetCurrentBrick(0);
 }
 
-void BrickListBuilder::buildLayered()
+void RenderTaskBuilder::buildLayered()
 {
+	auto view = view_.lock();
+	if (!view)
+		return;
+
+	auto& layer_list = view->GetLayerList();
 	for (auto it = m_layer_list.rbegin(); it != m_layer_list.rend(); ++it)
 	{
 		if (!(*it))
@@ -283,13 +290,35 @@ void BrickListBuilder::buildLayered()
 	}
 }
 
-void BrickListBuilder::buildDepth()
+void RenderTaskBuilder::buildDepth()
 {
-	std::vector<std::shared_ptr<VolumeData>> list;
-	for (auto it = m_vd_pop_list.begin(); it != m_vd_pop_list.end(); ++it)
+	auto view = view_.lock();
+	if (!view)
+		return;
+
+	//build task list based on the current volume data
+	auto& task_list = view->GetTaskList();
+	task_list.clear();
+	auto vd = view->GetDepthVolume();
+	if (!vd)
+		return;
+	auto pyramid = vd->GetPyramid();
+	bool persp = view->GetPersp();
+	fluo::Ray view_ray = view->GetViewRay();
+	auto bricks = pyramid->get_sorted_bricks(view_ray, !persp);
+
+	//build task for each brick
+	for (auto& b : bricks)
+	{
+		auto task = std::make_unique<flvr::DrawBrickTask>();
+		task->setBrick(b);
+		task_list.push_back(std::move(task));
+	}
+
+	for (auto it = vol_list.begin(); it != vol_list.end(); ++it)
 	{
 		auto vd = it->lock();
-		if (!vd || !vd->GetDisp() || !vd->isBrxml())
+		if (!vd || !vd->GetDisp())
 			continue;
 		flvr::Texture* tex = vd->GetTexture();
 		if (!tex)

@@ -136,6 +136,16 @@ namespace flrd
 		//reset enlargement for capture
 		void ResetEnlarge();
 
+		//read pixels
+		void ReadPixels(
+			int chann, bool fp32,
+			int& x, int& y, int& w, int& h,
+			void** image);
+		void ReadPixelsQuilt(
+			int chann, bool fp32,
+			int& x, int& y, int& w, int& h,
+			void** image);
+
 	};
 }
 

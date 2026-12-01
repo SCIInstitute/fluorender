@@ -40,7 +40,7 @@ DEALINGS IN THE SOFTWARE.
 
 namespace flvr
 {
-	class VolumeRenderer;
+	class VolumePyramid;
 	class DataBrick;
 	class BrickTexture;
 	enum class RenderMode : int;
@@ -85,6 +85,8 @@ public:
 	VolumeData();
 	VolumeData(VolumeData &copy);
 	virtual ~VolumeData();
+
+	std::shared_ptr<flvr::VolumePyramid> GetPyramid() const { return m_pyramid; }
 
 	//set viewport
 	void SetViewport(const fluo::Vector4i& vp);
@@ -154,10 +156,6 @@ public:
 	void SaveMask(bool use_reader, int t, int c);
 	void SaveLabel(bool use_reader, int t, int c);
 
-	//volumerenderer
-	flvr::VolumeRenderer& GetVolumeRenderer() const { return *m_vr; }
-	//texture
-	std::shared_ptr<flvr::BrickTexture> GetTexture() const { return m_tex; }
 
 	//bounding box
 	fluo::BBox GetBounds() const;
@@ -499,8 +497,10 @@ public:
 
 private:
 	mutable std::shared_ptr<flrd::EntryParams> m_ep;
-	std::unique_ptr<flvr::VolumeRenderer> m_vr;
-	std::shared_ptr<flvr::BrickTexture> m_tex;
+	std::shared_ptr<flvr::VolumePyramid> m_pyramid;
+
+	//std::unique_ptr<flvr::VolumeRenderer> m_vr;
+	//std::shared_ptr<flvr::BrickTexture> m_tex;
 
 	std::wstring m_tex_path;
 	fluo::BBox m_bounds;

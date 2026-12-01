@@ -69,7 +69,7 @@ class TrackGroup;
 class RenderMixModeGuard;
 namespace flvr
 {
-	class DataBrick;
+	class RenderTask;
 	class MultiVolumeRenderer;
 	class TextRenderer;
 	enum class FaceWinding : int;
@@ -130,6 +130,17 @@ public:
 	void Init();
 	void StopWatchSample();
 	double GetFps() const;
+	void SetSortBricks();
+	void SetPreDraw(bool val) { m_pre_draw = val; }
+	bool GetPreDraw() const { return m_pre_draw; }
+	void SetCapture(bool val) { m_capture = val; }
+	bool GetCapture() const { return m_capture; }
+	void SetCaptureFile(const std::wstring& filename) { m_cap_file = filename; }
+	std::wstring GetCaptureFile() const { return m_cap_file; }
+	void SetRetainFinalBuffer(bool val) { m_retain_finalbuffer = val; }
+	bool GetRetainFinalBuffer() const { return m_retain_finalbuffer; }
+	void SetDrawInfo(int val) { m_draw_info = val; }
+	int GetDrawInfo() const { return m_draw_info; }
 
 	//layer list
 	std::vector<std::shared_ptr<TreeLayer>>& GetLayerList() { return m_layer_list; }
@@ -141,12 +152,23 @@ public:
 	void SetMeshListDirty(bool bval = true) { m_mesh_list_dirty = bval; }
 	bool GetMeshListDirty() { return m_mesh_list_dirty; }
 	std::vector<std::weak_ptr<MeshData>>& GetMeshList() { return m_mesh_list; }
+	//current volume
+	std::shared_ptr<VolumeData> GetCurrentVolume() const { return m_cur_vol.lock(); }
+	std::shared_ptr<VolumeData> GetDepthVolume() const
+	{
+		auto vd = GetCurrentVolume();
+		if (!vd && !m_volume_list.empty())
+			return m_volume_list[0].lock();
+		return vd;
+	}
 
-	//brick list
-	void SetCurrentBrick(size_t idx) { m_current_brick = idx; }
-	size_t GetCurrentBrick() const { return m_current_brick; }
-	bool BrickListFinished() const { return m_current_brick + 1 >= m_brick_list.size(); }
-	std::vector<std::weak_ptr<flvr::DataBrick>>& GetBrickList() { return m_brick_list; }
+	//task list
+	void SetCurrentTask(size_t idx) { m_current_task = idx; }
+	size_t GetCurrentTask() const { return m_current_task; }
+	bool TaskListFinished() const { return m_current_task + 1 >= m_task_list.size(); }
+	std::vector<std::unique_ptr<flvr::RenderTask>>& GetTaskList() { return m_task_list; }
+	void SetUpdateLoopStarted(bool bval = true) { m_update_loop_started = bval; }
+	bool GetUpdateLoopStarted() const { return m_update_loop_started; }
 	void SetUpdateLoopRunning(bool bval = true) { m_update_loop_running = bval; }
 	bool GetUpdateLoopRunning() const { return m_update_loop_running; }
 
@@ -343,6 +365,7 @@ public:
 	void SetNearClip(double nc) { m_near_clip = nc; }
 	double GetFarClip() const { return m_far_clip; }
 	void SetFarClip(double fc) { m_far_clip = fc; }
+	fluo::Ray GetViewRay() const;
 
 	//force clear
 	void SetForceClear(bool val) { m_force_clear = val; m_retain_finalbuffer = !val; }
@@ -475,16 +498,6 @@ public:
 	bool GetEnlarge() const { return m_enlarge; }
 	double GetEnlargeScale() const { return m_enlarge_scale; }
 
-	//read pixels
-	void ReadPixels(
-		int chann, bool fp32,
-		int &x, int &y, int &w, int &h,
-		void** image);
-	void ReadPixelsQuilt(
-		int chann, bool fp32,
-		int &x, int &y, int &w, int &h,
-		void** image);
-
 	//set cell list
 	void SetCellList(flrd::CelpList& list);
 
@@ -539,7 +552,7 @@ public:
 	void SetMainMaskMode(flvr::ColorMode mode);
 	void SetMaskMode(flvr::ColorMode mode);
 
-public:
+private:
 	//capture modes
 	bool m_capture;
 	bool m_capture_rotat;
@@ -614,9 +627,10 @@ private:
 	bool m_mesh_list_dirty = true;
 	std::vector<std::weak_ptr<MeshData>> m_mesh_list;
 
-	//brick list for streamed rendering
-	std::vector<std::weak_ptr<flvr::DataBrick>> m_brick_list;
-	size_t m_current_brick = 0;
+	//render task list for streamed rendering
+	std::vector<std::unique_ptr<flvr::RenderTask>> m_task_list;
+	size_t m_current_task = 0;
+	bool m_update_loop_started = false;
 	bool m_update_loop_running = false;
 
 	void* m_hWnd;
@@ -798,7 +812,7 @@ private:
 	bool m_ruler_relax = false;
 
 	//predraw in streaming mode
-	bool m_pre_draw;
+	bool m_pre_draw = false;
 
 	//glm matrices
 	glm::mat4 m_mv_mat;
