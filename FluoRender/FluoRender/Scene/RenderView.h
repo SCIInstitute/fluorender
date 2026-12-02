@@ -264,6 +264,7 @@ public:
 	std::shared_ptr<VolumeGroup> GetGroup(int index) const;
 	std::shared_ptr<VolumeGroup> GetGroup(const std::shared_ptr<VolumeData>& vd) const;
 	std::shared_ptr<MeshGroup> GetMGroup(const std::wstring &str) const;
+	int GetMeshIndex(const std::shared_ptr<MeshData>& md) const;
 	//add
 	std::shared_ptr<VolumeGroup> AddVolumeData(const std::shared_ptr<VolumeData>& vd, const std::wstring &group_name = L"");
 	void AddMeshData(const std::shared_ptr<MeshData>& md);
@@ -854,27 +855,6 @@ private:
 #endif
 
 private:
-	//draw out the framebuffer after composition
-	std::shared_ptr<flvr::Framebuffer> PrepareDataFramebuffer(int nx, int ny);
-	std::shared_ptr<flvr::Framebuffer> GetDataFramebuffer() const;
-	void DrawDataFramebuffer();
-
-
-	//draw calls used internally
-	//different modes
-	//mesh and volume
-	void DrawMesh(int peel = 0);//0: no dp
-								  //1: draw depth after 15 (15)
-								  //2: draw mesh after 14 (14, 15)
-								  //3: draw mesh after 13 and before 15 (13, 14, 15)
-								  //4: draw mesh before 15 (at 14) (14, 15)
-								  //5: draw mesh at 15 (15)
-	void DrawVolumes(int peel = 0);//0: no dep
-								   //1: draw volume befoew 15 (15)
-								   //2: draw volume after 15 (14, 15)
-								   //3: draw volume after 14 and before 15 (13, 14, 15)
-								   //4: same as 3 (14, 15)
-								   //5: same as 2 (15)
 	//different volume drawing modes
 	void DrawVolumesStandardDepth(const std::vector<std::weak_ptr<VolumeData>> &list, int peel = 0);
 	void DrawVolumesMipDepth(const std::vector<std::weak_ptr<VolumeData>> &list, int peel = 0);
@@ -922,7 +902,6 @@ private:
 
 	//depth
 	double CalcZ(double z);
-	void CalcFogRange();
 
 	fluo::Quaternion Trackball(double dx, double dy);
 	void Q2A();

@@ -28,6 +28,7 @@
 
 #include <fl_gl.h>
 #include <MeshRenderer.h>
+#include <RenderView.h>
 #include <TextureRenderer.h>
 #include <VertexArray.h>
 #include <MshShader.h>
@@ -44,52 +45,16 @@
 #include <glm/gtc/type_ptr.hpp>
 #include <glm/gtc/matrix_inverse.hpp>
 
-using namespace flvr;
+using namespace flrd;
 
-MeshRenderer::MeshRenderer()
-	: data_(nullptr),
-	depth_peel_(0),
-	draw_clip_(false),
-	limit_(-1),
-	shading_(true),
-	flat_shading_(false),
-	has_vertex_color_(false),
-	fog_(false),
-	alpha_(1.0)
+void MeshRenderer::render()
 {
-}
-
-MeshRenderer::MeshRenderer(MeshRenderer& copy)
-	: data_(copy.data_),
-	depth_peel_(copy.depth_peel_),
-	draw_clip_(copy.draw_clip_),
-	limit_(copy.limit_),
-	shading_(copy.shading_),
-	flat_shading_(copy.flat_shading_),
-	has_vertex_color_(copy.has_vertex_color_),
-	fog_(copy.fog_),
-	alpha_(copy.alpha_)
-{
-}
-
-MeshRenderer::~MeshRenderer()
-{
-}
-
-std::shared_ptr<VertexArray> MeshRenderer::GetOrCreateVertexArray(bool vbuf, bool ibuf)
-{
-	auto va = va_model_.lock();
-	if (!va || !va->valid())
-	{
-		va = glbin_vertex_array_manager.vertex_array(vbuf, ibuf);
-		va_model_ = va;
-	}
-	if (!ibuf && va->is_indexed())
-	{
-		//remove index
-		va->delete_index_buffer();
-	}
-	return va;
+	if (context_->draw_integer)
+		draw_integer();
+	else if (context_->draw_wireframe)
+		draw_wireframe();
+	else
+		draw();
 }
 
 void MeshRenderer::draw()
@@ -250,8 +215,14 @@ void MeshRenderer::draw_wireframe()
 	shader->unbind();
 }
 
-void MeshRenderer::draw_integer(unsigned int name)
+void MeshRenderer::draw_integer()
 {
+	auto md = context_->data.lock();
+	auto view = context_->view.lock();
+	int name = view->GetMeshIndex(md);
+	if (name < 0)
+		return;
+
 	if (!data_ || !data_->groups)
 		return;
 	auto va = va_model_.lock();
@@ -270,7 +241,7 @@ void MeshRenderer::draw_integer(unsigned int name)
 	//uniforms
 	shader->setLocalParamMatrix(0, glm::value_ptr(m_proj_mat));
 	shader->setLocalParamMatrix(1, glm::value_ptr(m_mv_mat));
-	shader->setLocalParamUInt(0, name);
+	shader->setLocalParamUInt(0, static_cast<unsigned int>(name));
 	//set clipping planes
 	auto planes = clipping_box_.GetPlanesIndex();
 	double abcd[4];
@@ -306,3 +277,20 @@ void MeshRenderer::draw_integer(unsigned int name)
 	// Release shader.
 	shader->unbind();
 }
+
+std::shared_ptr<VertexArray> MeshRenderer::GetOrCreateVertexArray(bool vbuf, bool ibuf)
+{
+	auto va = va_model_.lock();
+	if (!va || !va->valid())
+	{
+		va = glbin_vertex_array_manager.vertex_array(vbuf, ibuf);
+		va_model_ = va;
+	}
+	if (!ibuf && va->is_indexed())
+	{
+		//remove index
+		va->delete_index_buffer();
+	}
+	return va;
+}
+

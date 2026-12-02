@@ -30,8 +30,13 @@ DEALINGS IN THE SOFTWARE.
 #define ViewRenderer_h
 
 #include <BaseRenderer.h>
+#include <memory>
 
 class RenderView;
+namespace flvr
+{
+	class Framebuffer;
+}
 namespace flrd
 {
 	struct ViewRenderContext : public RenderContext
@@ -90,6 +95,22 @@ namespace flrd
 		void DrawData();		//draw volumes only
 		void DrawDataPeel();	//draw volumes and meshes with depth peeling
 
+		//draw calls used internally
+		//different modes
+		//mesh and volume
+		void DrawMesh(int peel = 0);//0: no dp
+									//1: draw depth after 15 (15)
+									//2: draw mesh after 14 (14, 15)
+									//3: draw mesh after 13 and before 15 (13, 14, 15)
+									//4: draw mesh before 15 (at 14) (14, 15)
+									//5: draw mesh at 15 (15)
+		void DrawVolumes(int peel = 0); //0: no dep
+										//1: draw volume befoew 15 (15)
+										//2: draw volume after 15 (14, 15)
+										//3: draw volume after 14 and before 15 (13, 14, 15)
+										//4: same as 3 (14, 15)
+										//5: same as 2 (15)
+
 		//draw quad for framebuffer texture
 		void DrawViewQuad();
 
@@ -128,6 +149,10 @@ namespace flrd
 		void ClearViewBaseFramebuffer();
 		//vr buffers
 		void DrawHologramFramebuffer();
+		//draw out the framebuffer after composition
+		std::shared_ptr<flvr::Framebuffer> PrepareDataFramebuffer(int nx, int ny);
+		std::shared_ptr<flvr::Framebuffer> GetDataFramebuffer() const;
+		void DrawDataFramebuffer();
 
 		//transform
 		void HandleProjection(int nx, int ny, bool vr = false);
@@ -145,6 +170,8 @@ namespace flrd
 			int chann, bool fp32,
 			int& x, int& y, int& w, int& h,
 			void** image);
+
+		void CalcFogRange();
 
 	};
 }

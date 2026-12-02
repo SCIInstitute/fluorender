@@ -1626,6 +1626,9 @@ target_link_libraries(RENDERER_LIB PRIVATE
 )
 
 # Renderer Mesh
+target_include_directories(RENDERER_MESH_LIB PRIVATE
+  ${GLM_INCLUDE_DIR}
+)
 
 # Renderer Volume
 target_include_directories(RENDERER_VOLUME_LIB PRIVATE

@@ -134,6 +134,7 @@ DEALINGS IN THE SOFTWARE.
 #define gstRulerRenderer "ruler renderer"
 #define gstCamCenterRenderer "cam center renderer"
 #define gstViewRenderer "view renderer"
+#define gstMeshRenderer "mesh renderer"
 
 //root
 #define gstRoot "Scene Graph"

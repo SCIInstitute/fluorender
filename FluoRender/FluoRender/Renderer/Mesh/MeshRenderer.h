@@ -29,6 +29,7 @@
 #ifndef MeshRenderer_h
 #define MeshRenderer_h
 
+#include <BaseRenderer.h>
 #include <Color.h>
 #include <ClippingBox.h>
 #include <gl_types.h>
@@ -38,7 +39,8 @@
 #include <memory>
 
 typedef struct _GLMmodel GLMmodel;
-
+class MeshData;
+class RenderView;
 namespace fluo
 {
 	class Plane;
@@ -46,13 +48,77 @@ namespace fluo
 namespace flvr
 {
 	class VertexArray;
-
-	class MeshRenderer
+}
+namespace flrd
+{
+	struct MeshRenderContext : public RenderContext
+	{
+		std::weak_ptr<MeshData> data;
+		std::weak_ptr<RenderView> view;
+		bool draw_wireframe = false;
+		bool draw_integer = false;
+	};
+	class MeshRenderer : public BaseRenderer
 	{
 	public:
-		MeshRenderer();
-		MeshRenderer(MeshRenderer&);
-		~MeshRenderer();
+		MeshRenderer() {}
+
+		void setContext(const std::shared_ptr<RenderContext>& settings) override {
+			context_ = std::dynamic_pointer_cast<MeshRenderContext>(settings);
+		}
+
+		std::shared_ptr<RenderContext> getContext() override
+		{
+			return context_;
+		}
+
+		void render() override;
+
+		std::string type() const override
+		{
+			return "MeshRenderer";
+		}
+
+	private:
+		std::shared_ptr<MeshRenderContext> context_;
+
+		//viewport
+		GLint vp_[4];
+		//data and display list
+		GLMmodel* data_;
+		//depth peeling
+		int depth_peel_;	//0:no peeling; 1:peel positive; 2:peel both; -1:peel negative
+		//clipping planes
+		fluo::ClippingBox clipping_box_;
+		//draw with clipping
+		bool draw_clip_;
+		int limit_;
+		//matrices
+		glm::mat4 m_mv_mat, m_proj_mat;
+		//shading
+		bool shading_;
+		bool flat_shading_;
+		double shading_strength_;
+		double shading_shine_;
+		//color vertex
+		bool has_vertex_color_;
+		//base color
+		fluo::Color color_;
+		float alpha_;
+		//fog
+		bool fog_;
+		double m_fog_intensity;
+		double m_fog_start;
+		double m_fog_end;
+		fluo::Color m_fog_color;
+		//vertex buffer
+		std::weak_ptr<VertexArray> va_model_;
+
+	private:
+		//draw
+		void draw();
+		void draw_wireframe();
+		void draw_integer();
 
 		void set_data(GLMmodel* data)
 		{
@@ -74,11 +140,6 @@ namespace flvr
 		{
 			memcpy(vp_, vp, sizeof(GLint) * 4);
 		}
-
-		//draw
-		void draw();
-		void draw_wireframe();
-		void draw_integer(unsigned int name);
 
 		//depth peeling
 		void set_depth_peel(int peel) {depth_peel_ = peel;}
@@ -145,39 +206,6 @@ namespace flvr
 		{ m_fog_color = color; }
 		bool get_fog()
 		{ return fog_; }
-
-	protected:
-		//viewport
-		GLint vp_[4];
-		//data and display list
-		GLMmodel* data_;
-		//depth peeling
-		int depth_peel_;	//0:no peeling; 1:peel positive; 2:peel both; -1:peel negative
-		//clipping planes
-		fluo::ClippingBox clipping_box_;
-		//draw with clipping
-		bool draw_clip_;
-		int limit_;
-		//matrices
-		glm::mat4 m_mv_mat, m_proj_mat;
-		//shading
-		bool shading_;
-		bool flat_shading_;
-		double shading_strength_;
-		double shading_shine_;
-		//color vertex
-		bool has_vertex_color_;
-		//base color
-		fluo::Color color_;
-		float alpha_;
-		//fog
-		bool fog_;
-		double m_fog_intensity;
-		double m_fog_start;
-		double m_fog_end;
-		fluo::Color m_fog_color;
-		//vertex buffer
-		std::weak_ptr<VertexArray> va_model_;
 	};
 
 } // End namespace flvr

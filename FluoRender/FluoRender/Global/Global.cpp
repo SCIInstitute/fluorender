@@ -91,6 +91,7 @@ DEALINGS IN THE SOFTWARE.
 #include <RulerRenderer.h>
 #include <CamCenterRenderer.h>
 #include <ViewRenderer.h>
+#include <MeshRenderer.h>
 
 using namespace fluo;
 
@@ -370,6 +371,8 @@ void Global::BuildFactories()
 		[]() { return std::make_shared<flrd::CamCenterRenderer>(); });
 	m_renderer_factory->registerRenderer(gstViewRenderer,
 		[]() { return std::make_shared<flrd::ViewRenderer>(); });
+	m_renderer_factory->registerRenderer(gstMeshRenderer,
+		[]() { return std::make_shared<flrd::MeshRenderer>(); });
 }
 
 //locale
