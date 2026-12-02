@@ -60,7 +60,6 @@ void ViewRenderer::render()
 	m_resizing = context_->resizing;
 	if (context_->restartLoop)
 		StartLoopUpdate();
-	view->SetSortBricks();
 	glbin_lg_renderer.SetUpdating(context_->lgChanged);
 	Draw();
 	DrawDefault();
@@ -105,6 +104,11 @@ bool ViewRenderer::Draw()
 	int nx, ny;
 	view->GetRenderSize(nx, ny);
 
+	view->SetSortBricks();
+
+	VolumeListBuilder volume_builder(view);
+	volume_builder.build();
+
 	MeshListBuilder mesh_builder(view);
 	mesh_builder.build();
 	
@@ -114,6 +118,10 @@ bool ViewRenderer::Draw()
 		m_draw_type = 2;
 	else
 		m_draw_type = 1;
+
+	//for now, tasks are for volumes only
+	RenderTaskBuilder task_builder(view);
+	task_builder.build();
 
 	m_drawing = true;
 	PreDraw();
@@ -135,6 +143,7 @@ bool ViewRenderer::Draw()
 	if (!view->GetDrawAll())
 		return true;
 
+	ModelViewGuard mvg(*view);
 	view->SetModelView(view->ComputeDrawMat());
 
 	if (glbin_settings.m_test_wiref)
@@ -288,75 +297,59 @@ void ViewRenderer::DrawDefault()
 //start loop update
 void ViewRenderer::StartLoopUpdate()
 {
+	//if (flvr::TextureRenderer::active_view_ > 0 &&
+	//	flvr::TextureRenderer::active_view_ != Id())
+	//	return;
+	//else
+	//	flvr::TextureRenderer::active_view_ = Id();
+
+	//int total_num = 0;
+	//int num_chan;
+	////reset drawn status for all bricks
+	//for (auto it = m_vd_pop_list.begin(); it != m_vd_pop_list.end(); ++it)
+	//{
+	//	auto vd = it->lock();
+	//	if (!vd)
+	//		continue;
+
+	//	switchLevel(vd.get());
+	//	vd->SetMatrices(m_mv_mat, m_proj_mat, m_tex_mat);
+
+	//	num_chan = 0;
+	//	flvr::Texture* tex = vd->GetTexture();
+	//	if (tex)
+	//	{
+	//		fluo::Ray view_ray = vd->GetVR()->compute_view();
+	//		std::vector<flvr::TextureBrick*>* bricks = 0;
+	//		bricks = tex->get_sorted_bricks(view_ray, !m_persp);
+	//		if (!bricks || bricks->size() == 0)
+	//			continue;
+	//		for (size_t j = 0; j < bricks->size(); j++)
+	//		{
+	//			(*bricks)[j]->set_drawn(false);
+	//			if ((*bricks)[j]->get_priority() > 0 ||
+	//				!vd->GetVR()->test_against_view((*bricks)[j]->bbox(), m_persp))
+	//			{
+	//				(*bricks)[j]->set_disp(false);
+	//				continue;
+	//			}
+	//			else
+	//				(*bricks)[j]->set_disp(true);
+	//			total_num++;
+	//			num_chan++;
+	//			if (vd->GetRenderMode() == flvr::RenderMode::Mip &&
+	//				vd->GetShadingEnable())
+	//				total_num++;
+	//		}
+	//	}
+	//	vd->SetBrickNum(num_chan);
+	//	if (vd->GetVR())
+	//		vd->GetVR()->set_done_loop(false);
+	//}
+
 	if (glbin_settings.m_mem_swap)
 	{
 		auto view = view_.lock();
-		//if (flvr::TextureRenderer::active_view_ > 0 &&
-		//	flvr::TextureRenderer::active_view_ != Id())
-		//	return;
-		//else
-		//	flvr::TextureRenderer::active_view_ = Id();
-
-		int nx, ny;
-		view->GetRenderSize(nx, ny);
-		//projection
-		HandleProjection(nx, ny, true);
-		//Transformation
-		HandleCamera(true);
-
-		ModelViewGuard mvg(*view);
-		view->SetModelView(view->ComputeDrawMat());
-
-		VolumeListBuilder volume_builder(view);
-		volume_builder.build();
-
-		//int total_num = 0;
-		//int num_chan;
-		////reset drawn status for all bricks
-		//for (auto it = m_vd_pop_list.begin(); it != m_vd_pop_list.end(); ++it)
-		//{
-		//	auto vd = it->lock();
-		//	if (!vd)
-		//		continue;
-
-		//	switchLevel(vd.get());
-		//	vd->SetMatrices(m_mv_mat, m_proj_mat, m_tex_mat);
-
-		//	num_chan = 0;
-		//	flvr::Texture* tex = vd->GetTexture();
-		//	if (tex)
-		//	{
-		//		fluo::Ray view_ray = vd->GetVR()->compute_view();
-		//		std::vector<flvr::TextureBrick*>* bricks = 0;
-		//		bricks = tex->get_sorted_bricks(view_ray, !m_persp);
-		//		if (!bricks || bricks->size() == 0)
-		//			continue;
-		//		for (size_t j = 0; j < bricks->size(); j++)
-		//		{
-		//			(*bricks)[j]->set_drawn(false);
-		//			if ((*bricks)[j]->get_priority() > 0 ||
-		//				!vd->GetVR()->test_against_view((*bricks)[j]->bbox(), m_persp))
-		//			{
-		//				(*bricks)[j]->set_disp(false);
-		//				continue;
-		//			}
-		//			else
-		//				(*bricks)[j]->set_disp(true);
-		//			total_num++;
-		//			num_chan++;
-		//			if (vd->GetRenderMode() == flvr::RenderMode::Mip &&
-		//				vd->GetShadingEnable())
-		//				total_num++;
-		//		}
-		//	}
-		//	vd->SetBrickNum(num_chan);
-		//	if (vd->GetVR())
-		//		vd->GetVR()->set_done_loop(false);
-		//}
-
-		RenderTaskBuilder task_builder(view);
-		task_builder.build();
-
 		//if (queues.size() > 0 /*&& !m_interactive*/)
 		//{
 		//	glbin_vol_loader.Set(queues);
@@ -374,8 +367,7 @@ void ViewRenderer::StartLoopUpdate()
 		//		flvr::TextureRenderer::set_total_brick_num(total_num * (glbin_settings.m_peeling_layers + 1));
 		//	flvr::TextureRenderer::reset_done_current_chan();
 		//}
-		auto tasks = view->GetTaskList();
-		if (tasks.size())
+		if (view)
 		{
 			view->SetUpdateLoopStarted(true);
 			view->SetUpdateLoopRunning(true);
@@ -474,6 +466,278 @@ void ViewRenderer::PostDraw()
 		view->SetCapture(false);
 		glbin_states.m_capture = false;
 	}
+}
+
+void ViewRenderer::DrawData()
+{
+	auto view = view_.lock();
+	if (!view)
+		return;
+
+	int nx, ny;
+	view->GetRenderSize(nx, ny);
+
+	auto data_buffer = PrepareDataFramebuffer(nx, ny);
+	assert(data_buffer);
+	data_buffer->set_blend_enabled(0, true);
+	data_buffer->set_blend_func(0,
+		flvr::BlendFactor::SrcAlpha, flvr::BlendFactor::OneMinusSrcAlpha,
+		flvr::BlendFactor::SrcAlpha, flvr::BlendFactor::OneMinusSrcAlpha);
+	data_buffer->set_viewport({ 0, 0, nx, ny });
+	glbin_framebuffer_manager.bind(data_buffer);
+	if (!m_retain_finalbuffer)
+		data_buffer->clear_base(true, false);
+
+	CalcFogRange();
+
+	//draw the volumes
+	DrawVolumes();
+	DrawMesh(0);
+
+	if (glbin_settings.m_test_wiref)
+		DrawBounds();
+
+	if (m_draw_annotdata)
+		DrawAnnots();
+
+	DrawCells();
+
+	DrawTracks();
+
+	DrawRulers();
+
+	//final composition
+	DrawDataFramebuffer();
+}
+
+void ViewRenderer::DrawDataPeel()
+{
+	int nx, ny;
+	GetRenderSize(nx, ny);
+
+	auto data_buffer = PrepareDataFramebuffer(nx, ny);
+	assert(data_buffer);
+	//if (glbin_settings.m_clear_color_bg)
+	//	data_buffer->set_clear_color({
+	//	static_cast<GLfloat>(m_bg_color.r()),
+	//	static_cast<GLfloat>(m_bg_color.g()),
+	//	static_cast<GLfloat>(m_bg_color.b()),
+	//	1.0f });
+	//else
+	//	data_buffer->set_clear_color({ 0.0f, 0.0f, 0.0f, 0.0f });
+	data_buffer->set_clear_depth(1.0);
+	data_buffer->set_blend_enabled(0, true);
+	data_buffer->set_blend_func(0,
+		flvr::BlendFactor::SrcAlpha, flvr::BlendFactor::OneMinusSrcAlpha,
+		flvr::BlendFactor::SrcAlpha, flvr::BlendFactor::OneMinusSrcAlpha);
+	data_buffer->set_viewport({ 0, 0, nx, ny });
+	glbin_framebuffer_manager.bind(data_buffer);
+	if (!m_retain_finalbuffer)
+	{
+		data_buffer->clear_base(true, true);
+		data_buffer->clear_attachment(flvr::AttachmentPoint::Color(1), std::array<float, 1>{ 1.0f }.data());
+	}
+
+	bool use_fog_save = m_use_fog;
+	CalcFogRange();
+
+	m_use_fog = false;
+
+	std::shared_ptr<flvr::Framebuffer> peel_buffer;
+	//draw depth values of each layer into the buffers
+	for (int i = 0; i < glbin_settings.m_peeling_layers; i++)
+	{
+		peel_buffer = glbin_framebuffer_manager.framebuffer(
+			flvr::FBRole::Depth, nx, ny, GetBufferName(gstRBPeel, i));
+		assert(peel_buffer);
+		glbin_framebuffer_manager.bind(peel_buffer);
+
+		peel_buffer->clear_base(false, true);
+
+		if (i == 0)
+		{
+			DrawMesh(0);
+		}
+		else
+		{
+			auto peel_buffer2 =
+				glbin_framebuffer_manager.framebuffer(GetBufferName(gstRBPeel, i - 1));
+			assert(peel_buffer2);
+			peel_buffer2->bind_texture(flvr::AttachmentPoint::Depth(), 15);
+			DrawMesh(1);
+			peel_buffer2->unbind_texture(flvr::AttachmentPoint::Depth());
+		}
+	}
+
+	//change data buffer state
+	data_buffer->set_depth_test_enabled(true);
+	data_buffer->set_depth_func(flvr::DepthFunc::LessEqual);
+	data_buffer->set_blend_enabled(0, true);
+	data_buffer->set_blend_equation(0, flvr::BlendEquation::Add, flvr::BlendEquation::Add);
+	data_buffer->set_blend_func(0,
+		flvr::BlendFactor::SrcAlpha, flvr::BlendFactor::OneMinusSrcAlpha,
+		flvr::BlendFactor::SrcAlpha, flvr::BlendFactor::OneMinusSrcAlpha);
+	glbin_framebuffer_manager.bind(data_buffer);
+
+	//restore fog
+	m_use_fog = use_fog_save;
+	//save framebuffers to unbind
+	std::set<std::shared_ptr<flvr::Framebuffer>> fbs;
+
+	//draw depth peeling
+	for (int i = glbin_settings.m_peeling_layers; i >= 0; i--)
+	{
+		if (i == 0)
+		{
+			//draw volumes before the depth
+			peel_buffer =
+				glbin_framebuffer_manager.framebuffer(GetBufferName(gstRBPeel, 0));
+			assert(peel_buffer);
+			peel_buffer->bind_texture(flvr::AttachmentPoint::Depth(), 15);
+			DrawVolumes(1);
+			peel_buffer->unbind_texture(flvr::AttachmentPoint::Depth());
+		}
+		else
+		{
+			if (glbin_settings.m_peeling_layers == 1)
+			{
+				peel_buffer =
+					glbin_framebuffer_manager.framebuffer(GetBufferName(gstRBPeel, 0));
+				assert(peel_buffer);
+				peel_buffer->bind_texture(flvr::AttachmentPoint::Depth(), 15);
+				fbs.insert(peel_buffer);
+			}
+			else if (glbin_settings.m_peeling_layers == 2)
+			{
+				peel_buffer =
+					glbin_framebuffer_manager.framebuffer(GetBufferName(gstRBPeel, 0));
+				assert(peel_buffer);
+				peel_buffer->bind_texture(flvr::AttachmentPoint::Depth(), 14);
+				fbs.insert(peel_buffer);
+				peel_buffer =
+					glbin_framebuffer_manager.framebuffer(GetBufferName(gstRBPeel, 1));
+				assert(peel_buffer);
+				peel_buffer->bind_texture(flvr::AttachmentPoint::Depth(), 15);
+				fbs.insert(peel_buffer);
+			}
+			else if (glbin_settings.m_peeling_layers > 2)
+			{
+				if (i == glbin_settings.m_peeling_layers)
+				{
+					peel_buffer =
+						glbin_framebuffer_manager.framebuffer(GetBufferName(gstRBPeel, i - 2));
+					assert(peel_buffer);
+					peel_buffer->bind_texture(flvr::AttachmentPoint::Depth(), 14);
+					fbs.insert(peel_buffer);
+					peel_buffer =
+						glbin_framebuffer_manager.framebuffer(GetBufferName(gstRBPeel, i - 1));
+					assert(peel_buffer);
+					peel_buffer->bind_texture(flvr::AttachmentPoint::Depth(), 15);
+					fbs.insert(peel_buffer);
+				}
+				else if (i == 1)
+				{
+					peel_buffer =
+						glbin_framebuffer_manager.framebuffer(GetBufferName(gstRBPeel, 0));
+					assert(peel_buffer);
+					peel_buffer->bind_texture(flvr::AttachmentPoint::Depth(), 14);
+					fbs.insert(peel_buffer);
+					peel_buffer =
+						glbin_framebuffer_manager.framebuffer(GetBufferName(gstRBPeel, 1));
+					assert(peel_buffer);
+					peel_buffer->bind_texture(flvr::AttachmentPoint::Depth(), 15);
+					fbs.insert(peel_buffer);
+				}
+				else
+				{
+					peel_buffer =
+						glbin_framebuffer_manager.framebuffer(GetBufferName(gstRBPeel, i - 2));
+					assert(peel_buffer);
+					peel_buffer->bind_texture(flvr::AttachmentPoint::Depth(), 13);
+					fbs.insert(peel_buffer);
+					peel_buffer =
+						glbin_framebuffer_manager.framebuffer(GetBufferName(gstRBPeel, i - 1));
+					assert(peel_buffer);
+					peel_buffer->bind_texture(flvr::AttachmentPoint::Depth(), 14);
+					fbs.insert(peel_buffer);
+					peel_buffer =
+						glbin_framebuffer_manager.framebuffer(GetBufferName(gstRBPeel, i));
+					assert(peel_buffer);
+					peel_buffer->bind_texture(flvr::AttachmentPoint::Depth(), 15);
+					fbs.insert(peel_buffer);
+				}
+			}
+
+			//draw volumes
+			if (glbin_settings.m_peeling_layers == 1)
+				DrawVolumes(5);//draw volume after 15
+			else if (glbin_settings.m_peeling_layers == 2)
+			{
+				if (i == 2)
+					DrawVolumes(2);//draw volume after 15
+				else if (i == 1)
+					DrawVolumes(4);//draw volume after 14 and before 15
+			}
+			else if (glbin_settings.m_peeling_layers > 2)
+			{
+				if (i == glbin_settings.m_peeling_layers)
+					DrawVolumes(2);//draw volume after 15
+				else if (i == 1)
+					DrawVolumes(4);//draw volume after 14 and before 15
+				else
+					DrawVolumes(3);//draw volume after 14 and before 15
+			}
+
+			//draw mesh
+			if (glbin_settings.m_peeling_layers == 1)
+				DrawMesh(5);//draw mesh at 15
+			else if (glbin_settings.m_peeling_layers == 2)
+			{
+				if (i == 2)
+					DrawMesh(2);//draw mesh after 14
+				else if (i == 1)
+					DrawMesh(4);//draw mesh before 15
+			}
+			else if (glbin_settings.m_peeling_layers > 2)
+			{
+				if (i == glbin_settings.m_peeling_layers)
+					DrawMesh(2);//draw mesh after 14
+				else if (i == 1)
+					DrawMesh(4);//draw mesh before 15
+				else
+					DrawMesh(3);//draw mesh after 13 and before 15
+			}
+
+			for (auto& it : fbs)
+			{
+				if (it)
+					it->unbind_texture(flvr::AttachmentPoint::Depth());
+			}
+		}
+	}
+
+	double dval;
+	DrawOverlayScatteringMesh();
+	if (CheckMeshShadowExist(dval))
+		DrawOverlayShadowMesh(dval);
+	if (CheckMeshOutlineExist())
+		DrawOverlayOutlineMesh();
+
+	if (glbin_settings.m_test_wiref)
+		DrawBounds();
+
+	if (m_draw_annotdata)
+		DrawAnnots();
+
+	DrawCells();
+
+	//traces
+	DrawTracks();
+
+	DrawRulers();
+
+	//final composition
+	DrawDataFramebuffer();
 }
 
 void ViewRenderer::PrepareStereoFramebuffer()
@@ -915,274 +1179,6 @@ void ViewRenderer::DrawClippingPlanes(flvr::FaceWinding face_winding)
 	}
 
 	renderer->render();
-}
-
-void ViewRenderer::DrawData()
-{
-	int nx, ny;
-	GetRenderSize(nx, ny);
-
-	auto data_buffer = PrepareDataFramebuffer(nx, ny);
-	assert(data_buffer);
-	data_buffer->set_blend_enabled(0, true);
-	data_buffer->set_blend_func(0,
-		flvr::BlendFactor::SrcAlpha, flvr::BlendFactor::OneMinusSrcAlpha,
-		flvr::BlendFactor::SrcAlpha, flvr::BlendFactor::OneMinusSrcAlpha);
-	data_buffer->set_viewport({ 0, 0, nx, ny });
-	glbin_framebuffer_manager.bind(data_buffer);
-	if (!m_retain_finalbuffer)
-		data_buffer->clear_base(true, false);
-
-	CalcFogRange();
-
-	//draw the volumes
-	DrawVolumes();
-	DrawMesh(0);
-
-	if (glbin_settings.m_test_wiref)
-		DrawBounds();
-
-	if (m_draw_annotdata)
-		DrawAnnots();
-
-	DrawCells();
-
-	DrawTracks();
-
-	DrawRulers();
-
-	//final composition
-	DrawDataFramebuffer();
-}
-
-void ViewRenderer::DrawDataPeel()
-{
-	int nx, ny;
-	GetRenderSize(nx, ny);
-
-	auto data_buffer = PrepareDataFramebuffer(nx, ny);
-	assert(data_buffer);
-	//if (glbin_settings.m_clear_color_bg)
-	//	data_buffer->set_clear_color({
-	//	static_cast<GLfloat>(m_bg_color.r()),
-	//	static_cast<GLfloat>(m_bg_color.g()),
-	//	static_cast<GLfloat>(m_bg_color.b()),
-	//	1.0f });
-	//else
-	//	data_buffer->set_clear_color({ 0.0f, 0.0f, 0.0f, 0.0f });
-	data_buffer->set_clear_depth(1.0);
-	data_buffer->set_blend_enabled(0, true);
-	data_buffer->set_blend_func(0,
-		flvr::BlendFactor::SrcAlpha, flvr::BlendFactor::OneMinusSrcAlpha,
-		flvr::BlendFactor::SrcAlpha, flvr::BlendFactor::OneMinusSrcAlpha);
-	data_buffer->set_viewport({ 0, 0, nx, ny });
-	glbin_framebuffer_manager.bind(data_buffer);
-	if (!m_retain_finalbuffer)
-	{
-		data_buffer->clear_base(true, true);
-		data_buffer->clear_attachment(flvr::AttachmentPoint::Color(1), std::array<float, 1>{ 1.0f }.data());
-	}
-
-	bool use_fog_save = m_use_fog;
-	CalcFogRange();
-
-	m_use_fog = false;
-
-	std::shared_ptr<flvr::Framebuffer> peel_buffer;
-	//draw depth values of each layer into the buffers
-	for (int i = 0; i < glbin_settings.m_peeling_layers; i++)
-	{
-		peel_buffer = glbin_framebuffer_manager.framebuffer(
-			flvr::FBRole::Depth, nx, ny, GetBufferName(gstRBPeel, i));
-		assert(peel_buffer);
-		glbin_framebuffer_manager.bind(peel_buffer);
-
-		peel_buffer->clear_base(false, true);
-
-		if (i == 0)
-		{
-			DrawMesh(0);
-		}
-		else
-		{
-			auto peel_buffer2 =
-				glbin_framebuffer_manager.framebuffer(GetBufferName(gstRBPeel, i - 1));
-			assert(peel_buffer2);
-			peel_buffer2->bind_texture(flvr::AttachmentPoint::Depth(), 15);
-			DrawMesh(1);
-			peel_buffer2->unbind_texture(flvr::AttachmentPoint::Depth());
-		}
-	}
-
-	//change data buffer state
-	data_buffer->set_depth_test_enabled(true);
-	data_buffer->set_depth_func(flvr::DepthFunc::LessEqual);
-	data_buffer->set_blend_enabled(0, true);
-	data_buffer->set_blend_equation(0, flvr::BlendEquation::Add, flvr::BlendEquation::Add);
-	data_buffer->set_blend_func(0,
-		flvr::BlendFactor::SrcAlpha, flvr::BlendFactor::OneMinusSrcAlpha,
-		flvr::BlendFactor::SrcAlpha, flvr::BlendFactor::OneMinusSrcAlpha);
-	glbin_framebuffer_manager.bind(data_buffer);
-
-	//restore fog
-	m_use_fog = use_fog_save;
-	//save framebuffers to unbind
-	std::set<std::shared_ptr<flvr::Framebuffer>> fbs;
-
-	//draw depth peeling
-	for (int i = glbin_settings.m_peeling_layers; i >= 0; i--)
-	{
-		if (i == 0)
-		{
-			//draw volumes before the depth
-			peel_buffer =
-				glbin_framebuffer_manager.framebuffer(GetBufferName(gstRBPeel, 0));
-			assert(peel_buffer);
-			peel_buffer->bind_texture(flvr::AttachmentPoint::Depth(), 15);
-			DrawVolumes(1);
-			peel_buffer->unbind_texture(flvr::AttachmentPoint::Depth());
-		}
-		else
-		{
-			if (glbin_settings.m_peeling_layers == 1)
-			{
-				peel_buffer =
-					glbin_framebuffer_manager.framebuffer(GetBufferName(gstRBPeel, 0));
-				assert(peel_buffer);
-				peel_buffer->bind_texture(flvr::AttachmentPoint::Depth(), 15);
-				fbs.insert(peel_buffer);
-			}
-			else if (glbin_settings.m_peeling_layers == 2)
-			{
-				peel_buffer =
-					glbin_framebuffer_manager.framebuffer(GetBufferName(gstRBPeel, 0));
-				assert(peel_buffer);
-				peel_buffer->bind_texture(flvr::AttachmentPoint::Depth(), 14);
-				fbs.insert(peel_buffer);
-				peel_buffer =
-					glbin_framebuffer_manager.framebuffer(GetBufferName(gstRBPeel, 1));
-				assert(peel_buffer);
-				peel_buffer->bind_texture(flvr::AttachmentPoint::Depth(), 15);
-				fbs.insert(peel_buffer);
-			}
-			else if (glbin_settings.m_peeling_layers > 2)
-			{
-				if (i == glbin_settings.m_peeling_layers)
-				{
-					peel_buffer =
-						glbin_framebuffer_manager.framebuffer(GetBufferName(gstRBPeel, i - 2));
-					assert(peel_buffer);
-					peel_buffer->bind_texture(flvr::AttachmentPoint::Depth(), 14);
-					fbs.insert(peel_buffer);
-					peel_buffer =
-						glbin_framebuffer_manager.framebuffer(GetBufferName(gstRBPeel, i - 1));
-					assert(peel_buffer);
-					peel_buffer->bind_texture(flvr::AttachmentPoint::Depth(), 15);
-					fbs.insert(peel_buffer);
-				}
-				else if (i == 1)
-				{
-					peel_buffer =
-						glbin_framebuffer_manager.framebuffer(GetBufferName(gstRBPeel, 0));
-					assert(peel_buffer);
-					peel_buffer->bind_texture(flvr::AttachmentPoint::Depth(), 14);
-					fbs.insert(peel_buffer);
-					peel_buffer =
-						glbin_framebuffer_manager.framebuffer(GetBufferName(gstRBPeel, 1));
-					assert(peel_buffer);
-					peel_buffer->bind_texture(flvr::AttachmentPoint::Depth(), 15);
-					fbs.insert(peel_buffer);
-				}
-				else
-				{
-					peel_buffer =
-						glbin_framebuffer_manager.framebuffer(GetBufferName(gstRBPeel, i - 2));
-					assert(peel_buffer);
-					peel_buffer->bind_texture(flvr::AttachmentPoint::Depth(), 13);
-					fbs.insert(peel_buffer);
-					peel_buffer =
-						glbin_framebuffer_manager.framebuffer(GetBufferName(gstRBPeel, i - 1));
-					assert(peel_buffer);
-					peel_buffer->bind_texture(flvr::AttachmentPoint::Depth(), 14);
-					fbs.insert(peel_buffer);
-					peel_buffer =
-						glbin_framebuffer_manager.framebuffer(GetBufferName(gstRBPeel, i));
-					assert(peel_buffer);
-					peel_buffer->bind_texture(flvr::AttachmentPoint::Depth(), 15);
-					fbs.insert(peel_buffer);
-				}
-			}
-
-			//draw volumes
-			if (glbin_settings.m_peeling_layers == 1)
-				DrawVolumes(5);//draw volume after 15
-			else if (glbin_settings.m_peeling_layers == 2)
-			{
-				if (i == 2)
-					DrawVolumes(2);//draw volume after 15
-				else if (i == 1)
-					DrawVolumes(4);//draw volume after 14 and before 15
-			}
-			else if (glbin_settings.m_peeling_layers > 2)
-			{
-				if (i == glbin_settings.m_peeling_layers)
-					DrawVolumes(2);//draw volume after 15
-				else if (i == 1)
-					DrawVolumes(4);//draw volume after 14 and before 15
-				else
-					DrawVolumes(3);//draw volume after 14 and before 15
-			}
-
-			//draw mesh
-			if (glbin_settings.m_peeling_layers == 1)
-				DrawMesh(5);//draw mesh at 15
-			else if (glbin_settings.m_peeling_layers == 2)
-			{
-				if (i == 2)
-					DrawMesh(2);//draw mesh after 14
-				else if (i == 1)
-					DrawMesh(4);//draw mesh before 15
-			}
-			else if (glbin_settings.m_peeling_layers > 2)
-			{
-				if (i == glbin_settings.m_peeling_layers)
-					DrawMesh(2);//draw mesh after 14
-				else if (i == 1)
-					DrawMesh(4);//draw mesh before 15
-				else
-					DrawMesh(3);//draw mesh after 13 and before 15
-			}
-
-			for (auto& it : fbs)
-			{
-				if (it)
-					it->unbind_texture(flvr::AttachmentPoint::Depth());
-			}
-		}
-	}
-
-	double dval;
-	DrawOverlayScatteringMesh();
-	if (CheckMeshShadowExist(dval))
-		DrawOverlayShadowMesh(dval);
-	if (CheckMeshOutlineExist())
-		DrawOverlayOutlineMesh();
-
-	if (glbin_settings.m_test_wiref)
-		DrawBounds();
-
-	if (m_draw_annotdata)
-		DrawAnnots();
-
-	DrawCells();
-
-	//traces
-	DrawTracks();
-
-	DrawRulers();
-
-	//final composition
-	DrawDataFramebuffer();
 }
 
 void ViewRenderer::DrawCamCtr()
