@@ -499,8 +499,7 @@ void ViewRenderer::DrawData()
 	if (glbin_settings.m_test_wiref)
 		DrawBounds();
 
-	if (m_draw_annotdata)
-		DrawAnnots();
+	DrawAnnots();
 
 	DrawCells();
 
@@ -514,8 +513,12 @@ void ViewRenderer::DrawData()
 
 void ViewRenderer::DrawDataPeel()
 {
+	auto view = view_.lock();
+	if (!view)
+		return;
+
 	int nx, ny;
-	GetRenderSize(nx, ny);
+	view->GetRenderSize(nx, ny);
 
 	auto data_buffer = PrepareDataFramebuffer(nx, ny);
 	assert(data_buffer);
@@ -534,42 +537,14 @@ void ViewRenderer::DrawDataPeel()
 		flvr::BlendFactor::SrcAlpha, flvr::BlendFactor::OneMinusSrcAlpha);
 	data_buffer->set_viewport({ 0, 0, nx, ny });
 	glbin_framebuffer_manager.bind(data_buffer);
-	if (!m_retain_finalbuffer)
+	if (!view->GetRetainFinalBuffer())
 	{
 		data_buffer->clear_base(true, true);
 		data_buffer->clear_attachment(flvr::AttachmentPoint::Color(1), std::array<float, 1>{ 1.0f }.data());
 	}
 
-	bool use_fog_save = m_use_fog;
-	CalcFogRange();
-
-	m_use_fog = false;
-
-	std::shared_ptr<flvr::Framebuffer> peel_buffer;
-	//draw depth values of each layer into the buffers
-	for (int i = 0; i < glbin_settings.m_peeling_layers; i++)
-	{
-		peel_buffer = glbin_framebuffer_manager.framebuffer(
-			flvr::FBRole::Depth, nx, ny, GetBufferName(gstRBPeel, i));
-		assert(peel_buffer);
-		glbin_framebuffer_manager.bind(peel_buffer);
-
-		peel_buffer->clear_base(false, true);
-
-		if (i == 0)
-		{
-			DrawMesh(0);
-		}
-		else
-		{
-			auto peel_buffer2 =
-				glbin_framebuffer_manager.framebuffer(GetBufferName(gstRBPeel, i - 1));
-			assert(peel_buffer2);
-			peel_buffer2->bind_texture(flvr::AttachmentPoint::Depth(), 15);
-			DrawMesh(1);
-			peel_buffer2->unbind_texture(flvr::AttachmentPoint::Depth());
-		}
-	}
+	//generate peel buffers
+	DrawPeelBuffers();
 
 	//change data buffer state
 	data_buffer->set_depth_test_enabled(true);
@@ -581,8 +556,6 @@ void ViewRenderer::DrawDataPeel()
 		flvr::BlendFactor::SrcAlpha, flvr::BlendFactor::OneMinusSrcAlpha);
 	glbin_framebuffer_manager.bind(data_buffer);
 
-	//restore fog
-	m_use_fog = use_fog_save;
 	//save framebuffers to unbind
 	std::set<std::shared_ptr<flvr::Framebuffer>> fbs;
 
@@ -592,7 +565,7 @@ void ViewRenderer::DrawDataPeel()
 		if (i == 0)
 		{
 			//draw volumes before the depth
-			peel_buffer =
+			auto peel_buffer =
 				glbin_framebuffer_manager.framebuffer(GetBufferName(gstRBPeel, 0));
 			assert(peel_buffer);
 			peel_buffer->bind_texture(flvr::AttachmentPoint::Depth(), 15);
@@ -603,7 +576,7 @@ void ViewRenderer::DrawDataPeel()
 		{
 			if (glbin_settings.m_peeling_layers == 1)
 			{
-				peel_buffer =
+				auto peel_buffer =
 					glbin_framebuffer_manager.framebuffer(GetBufferName(gstRBPeel, 0));
 				assert(peel_buffer);
 				peel_buffer->bind_texture(flvr::AttachmentPoint::Depth(), 15);
@@ -611,7 +584,7 @@ void ViewRenderer::DrawDataPeel()
 			}
 			else if (glbin_settings.m_peeling_layers == 2)
 			{
-				peel_buffer =
+				auto peel_buffer =
 					glbin_framebuffer_manager.framebuffer(GetBufferName(gstRBPeel, 0));
 				assert(peel_buffer);
 				peel_buffer->bind_texture(flvr::AttachmentPoint::Depth(), 14);
@@ -626,7 +599,7 @@ void ViewRenderer::DrawDataPeel()
 			{
 				if (i == glbin_settings.m_peeling_layers)
 				{
-					peel_buffer =
+					auto peel_buffer =
 						glbin_framebuffer_manager.framebuffer(GetBufferName(gstRBPeel, i - 2));
 					assert(peel_buffer);
 					peel_buffer->bind_texture(flvr::AttachmentPoint::Depth(), 14);
@@ -639,7 +612,7 @@ void ViewRenderer::DrawDataPeel()
 				}
 				else if (i == 1)
 				{
-					peel_buffer =
+					auto peel_buffer =
 						glbin_framebuffer_manager.framebuffer(GetBufferName(gstRBPeel, 0));
 					assert(peel_buffer);
 					peel_buffer->bind_texture(flvr::AttachmentPoint::Depth(), 14);
@@ -652,7 +625,7 @@ void ViewRenderer::DrawDataPeel()
 				}
 				else
 				{
-					peel_buffer =
+					auto peel_buffer =
 						glbin_framebuffer_manager.framebuffer(GetBufferName(gstRBPeel, i - 2));
 					assert(peel_buffer);
 					peel_buffer->bind_texture(flvr::AttachmentPoint::Depth(), 13);
@@ -718,7 +691,7 @@ void ViewRenderer::DrawDataPeel()
 		}
 	}
 
-	double dval;
+	double dval = 0;
 	DrawOverlayScatteringMesh();
 	if (CheckMeshShadowExist(dval))
 		DrawOverlayShadowMesh(dval);
@@ -728,12 +701,10 @@ void ViewRenderer::DrawDataPeel()
 	if (glbin_settings.m_test_wiref)
 		DrawBounds();
 
-	if (m_draw_annotdata)
-		DrawAnnots();
+	DrawAnnots();
 
 	DrawCells();
 
-	//traces
 	DrawTracks();
 
 	DrawRulers();
@@ -742,18 +713,70 @@ void ViewRenderer::DrawDataPeel()
 	DrawDataFramebuffer();
 }
 
+void ViewRenderer::DrawPeelBuffers()
+{
+	auto view = view_.lock();
+	if (!view)
+		return;
+
+	FogGuard(*view);
+	CalcFogRange();
+	view->SetFog(false);
+
+	int nx, ny;
+	view->GetRenderSize(nx, ny);
+
+	std::shared_ptr<flvr::Framebuffer> peel_buffer;
+	//draw depth values of each layer into the buffers
+	for (int i = 0; i < glbin_settings.m_peeling_layers; i++)
+	{
+		peel_buffer = glbin_framebuffer_manager.framebuffer(
+			flvr::FBRole::Depth, nx, ny, GetBufferName(gstRBPeel, i));
+		assert(peel_buffer);
+		glbin_framebuffer_manager.bind(peel_buffer);
+
+		peel_buffer->clear_base(false, true);
+
+		if (i == 0)
+		{
+			DrawMesh(0);
+		}
+		else
+		{
+			auto peel_buffer2 =
+				glbin_framebuffer_manager.framebuffer(GetBufferName(gstRBPeel, i - 1));
+			assert(peel_buffer2);
+			peel_buffer2->bind_texture(flvr::AttachmentPoint::Depth(), 15);
+			DrawMesh(1);
+			peel_buffer2->unbind_texture(flvr::AttachmentPoint::Depth());
+		}
+	}
+}
+
+std::string ViewRenderer::GetBufferName(const std::string& base, int sn) const
+{
+	if (sn >= 0)
+		return base + "_" + std::to_string(sn);
+	else
+		return base;
+}
+
 void ViewRenderer::PrepareStereoFramebuffer()
 {
-	int eye_idx = view_->GetVrEyeIndex();
+	auto view = view_.lock();
+	if (!view)
+		return;
 
-	if (view_->GetUseOpenXr())
+	int eye_idx = view->GetVrEyeIndex();
+
+	if (view->GetUseOpenXr())
 	{
 		if (eye_idx == 0)
 			glbin_xr_renderer->BeginFrame();
 	}
 
 	int nx, ny;
-	view_->GetRenderSize(nx, ny);
+	view->GetRenderSize(nx, ny);
 
 	//generate textures & buffer objects
 	//frame buffer for one eye
@@ -770,8 +793,12 @@ void ViewRenderer::PrepareStereoFramebuffer()
 
 void ViewRenderer::BindViewBaseFramebuffer()
 {
+	auto view = view_.lock();
+	if (!view)
+		return;
+
 	//find render view buffer, resize if necessary
-	auto size = GetCanvasSize();
+	auto size = view->GetCanvasSize();
 	auto base_buffer = glbin_framebuffer_manager.framebuffer(
 		flvr::FBRole::RenderColor, size.w(), size.h(), gstRBViewBase);
 	assert(base_buffer);
@@ -779,10 +806,11 @@ void ViewRenderer::BindViewBaseFramebuffer()
 	base_buffer->set_blend_func_all(
 		flvr::BlendFactor::SrcAlpha, flvr::BlendFactor::OneMinusSrcAlpha,
 		flvr::BlendFactor::SrcAlpha, flvr::BlendFactor::OneMinusSrcAlpha);
+	auto bg_color = view->GetBackgroundColor();
 	base_buffer->set_clear_color({
-		static_cast<GLfloat>(m_bg_color.r()),
-		static_cast<GLfloat>(m_bg_color.g()),
-		static_cast<GLfloat>(m_bg_color.b()),
+		static_cast<GLfloat>(bg_color.r()),
+		static_cast<GLfloat>(bg_color.g()),
+		static_cast<GLfloat>(bg_color.b()),
 		1.0f });
 
 	if (glbin_settings.m_hologram_mode == 0)
@@ -792,7 +820,7 @@ void ViewRenderer::BindViewBaseFramebuffer()
 	else if (glbin_settings.m_hologram_mode == 1)
 	{
 		std::string vr_buf_name;
-		if (m_vr_eye_idx)
+		if (view->GetVrEyeIndex())
 			vr_buf_name = gstRBVrRight;
 		else
 			vr_buf_name = gstRBVrLeft;
@@ -809,6 +837,10 @@ void ViewRenderer::BindViewBaseFramebuffer()
 
 void ViewRenderer::ClearViewBaseFramebuffer()
 {
+	auto view = view_.lock();
+	if (!view)
+		return;
+
 	//find render view buffer, resize if necessary
 	auto base_buffer = glbin_framebuffer_manager.framebuffer(gstRBViewBase);
 	assert(base_buffer);
@@ -817,7 +849,7 @@ void ViewRenderer::ClearViewBaseFramebuffer()
 	if (glbin_settings.m_hologram_mode == 1)
 	{
 		std::string vr_buf_name;
-		if (m_vr_eye_idx)
+		if (view->GetVrEyeIndex())
 			vr_buf_name = gstRBVrRight;
 		else
 			vr_buf_name = gstRBVrLeft;
@@ -2652,5 +2684,441 @@ void ViewRenderer::DrawVolumes(int peel)
 			flvr::TextureRenderer::get_done_update_loop())
 			flvr::TextureRenderer::reset_update_loop();
 	}
+}
+
+void ViewRenderer::DrawBounds()
+{
+	auto data_buffer = glbin_framebuffer_manager.current();
+	assert(data_buffer);
+	flvr::FramebufferStateGuard fbg(*data_buffer);
+	data_buffer->set_blend_enabled(0, false);
+	data_buffer->set_depth_test_enabled(false);
+	data_buffer->apply_state();
+
+	auto shader = glbin_shader_manager.shader(gstImgShader,
+		flvr::ShaderParams::Img(IMG_SHDR_DRAW_GEOMETRY, 0));
+	assert(shader);
+	shader->bind();
+
+	shader->setLocalParam(0, 1.0, 1.0, 1.0, 1.0);
+	glm::mat4 matrix = m_proj_mat * m_mv_mat;
+	shader->setLocalParamMatrix(0, glm::value_ptr(matrix));
+
+	auto va_cube =
+		glbin_vertex_array_manager.vertex_array(flvr::VAType::VA_Bound_Cube);
+	assert(va_cube);
+	va_cube->set_param(m_bounds);
+	va_cube->draw();
+
+	shader->unbind();
+	//fbg exits
+}
+
+void ViewRenderer::DrawAnnots()
+{
+	int nx, ny;
+	GetRenderSize(nx, ny);
+	float sx, sy;
+	sx = static_cast<float>(2.0 / nx);
+	sy = static_cast<float>(2.0 / ny);
+	float px, py;
+
+	fluo::Transform mv;
+	fluo::Transform p;
+	mv.set(glm::value_ptr(m_mv_mat));
+	p.set(glm::value_ptr(m_proj_mat));
+
+	fluo::Color text_color = GetTextColor();
+
+	for (auto& it : m_layer_list)
+	{
+		if (!it)
+			continue;
+		if (it->IsA() == 4)
+		{
+			auto ann = std::dynamic_pointer_cast<AnnotData>(it);
+			if (!ann)
+				continue;
+			if (ann->GetDisp())
+			{
+				fluo::Point pos;
+				std::wstring wstr;
+				for (int j = 0; j < ann->GetTextNum(); ++j)
+				{
+					wstr = ann->GetTextText(j);
+					pos = ann->GetTextPos(j);
+					if (!ann->InsideClippingPlanes(pos))
+						continue;
+					pos = ann->GetTextTransformedPos(j);
+					pos = mv.transform(pos);
+					pos = p.transform(pos);
+					if (pos.x() >= -1.0 && pos.x() <= 1.0 &&
+						pos.y() >= -1.0 && pos.y() <= 1.0)
+					{
+						if (m_persp && (pos.z() <= 0.0 || pos.z() >= 1.0))
+							continue;
+						if (!m_persp && (pos.z() >= 0.0 || pos.z() <= -1.0))
+							continue;
+						px = static_cast<float>(pos.x() * nx / 2.0);
+						py = static_cast<float>(pos.y() * ny / 2.0);
+						m_text_renderer->render_text(
+							wstr, text_color,
+							px * sx, py * sy, sx, sy);
+					}
+				}
+			}
+		}
+	}
+}
+
+void ViewRenderer::DrawRulers()
+{
+	if (m_ruler_list->IsEmpty())
+		return;
+	double width = glbin_settings.m_line_width;
+	auto base = glbin_renderer_factory.getOrCreate(gstRulerRenderer);
+	auto renderer = std::dynamic_pointer_cast<flrd::RulerRenderer>(base);
+	if (renderer)
+	{
+		auto context = std::dynamic_pointer_cast<flrd::RulerContext>(renderer->getContext());
+		context->line_size = width;
+		context->sel_line_size = width * 1.5;
+		context->view = glbin_current.render_view.lock();
+		renderer->setData(*m_ruler_list);
+		renderer->render();
+	}
+}
+
+//draw highlighted comps
+void ViewRenderer::DrawCells()
+{
+	if (m_cell_list->empty())
+		return;
+	double width = glbin_settings.m_line_width;
+
+	auto shader = glbin_shader_manager.shader(gstImgShader,
+		flvr::ShaderParams::Img(IMG_SHDR_DRAW_THICK_LINES, 0));
+	assert(shader);
+	shader->bind();
+
+	glm::mat4 matrix = glm::ortho(float(0),
+		float(m_gl_size.w()), float(0), float(m_gl_size.h()));
+	shader->setLocalParamMatrix(0, glm::value_ptr(matrix));
+	shader->setLocalParam(0, m_size.w(), m_size.h(), width, 0.0);
+
+	auto va_rulers =
+		glbin_vertex_array_manager.vertex_array(flvr::VAType::VA_Rulers);
+	assert(va_rulers);
+	std::vector<float> verts;
+	unsigned int num = GenerateCellVerts(verts);
+	if (num)
+	{
+		va_rulers->buffer_data(flvr::VABufferType::VABuf_Coord,
+			sizeof(float) * verts.size(),
+			&verts[0], flvr::BufferUsage::StreamDraw);
+		va_rulers->set_param(0, num);
+		va_rulers->draw();
+	}
+
+	shader->unbind();
+}
+
+void ViewRenderer::DrawTracks()
+{
+	auto cur_vd = m_cur_vol.lock();
+	if (!cur_vd)
+		return;
+	if (!m_track_group)
+		return;
+
+	auto data_buffer = glbin_framebuffer_manager.current();
+	assert(data_buffer);
+	flvr::FramebufferStateGuard fbg(*data_buffer);
+	data_buffer->set_blend_enabled(0, true);
+	data_buffer->set_blend_func(0,
+		flvr::BlendFactor::One, flvr::BlendFactor::OneMinusSrcAlpha,
+		flvr::BlendFactor::One, flvr::BlendFactor::OneMinusSrcAlpha);
+	//data_buffer->set_depth_test_enabled(true);
+	data_buffer->apply_state();
+
+	double width = glbin_settings.m_line_width;
+
+	auto spc = cur_vd->GetSpacing();
+	glm::mat4 matrix = glm::scale(m_mv_mat,
+		glm::vec3(spc.x(), spc.y(), spc.z()));
+	matrix = m_proj_mat * matrix;
+
+	auto shader =
+		glbin_shader_manager.shader(gstImgShader,
+			flvr::ShaderParams::Img(IMG_SHDR_DRAW_THICK_LINES, 0));
+	assert(shader);
+	shader->bind();
+
+	shader->setLocalParamMatrix(0, glm::value_ptr(matrix));
+	shader->setLocalParam(0, m_size.w(), m_size.h(), width, 0.0);
+
+	auto va_traces = glbin_vertex_array_manager.vertex_array(flvr::VAType::VA_Traces);
+	assert(va_traces);
+	if (va_traces->get_dirty())
+	{
+		std::vector<float> verts;
+		unsigned int num = m_track_group->Draw(verts, cur_vd->GetShuffle());
+		if (num)
+		{
+			va_traces->buffer_data(flvr::VABufferType::VABuf_Coord,
+				sizeof(float) * verts.size(),
+				&verts[0], flvr::BufferUsage::StreamDraw);
+			va_traces->set_param(0, num);
+			va_traces->draw();
+		}
+	}
+	else
+		va_traces->draw();
+
+	shader->unbind();
+	//fbg exits
+}
+
+void RenderView::DrawOverlayScatteringMesh()
+{
+	int nx, ny;
+	GetRenderSize(nx, ny);
+
+	//shadow pass
+	//bind the fbo
+	auto fx_mip_buffer = glbin_framebuffer_manager.framebuffer(
+		flvr::FBRole::RenderColorMipmap, nx, ny, gstRBFxMip);
+	assert(fx_mip_buffer);
+	fx_mip_buffer->set_blend_enabled_all(false);
+	glbin_framebuffer_manager.bind(fx_mip_buffer);
+
+	auto data_buffer = GetDataFramebuffer();
+	assert(data_buffer);
+	data_buffer->bind_texture(flvr::AttachmentPoint::Color(1), 0);
+
+	auto img_shader = glbin_shader_manager.shader(gstImgShader,
+		flvr::ShaderParams::Img(IMG_SHDR_TEXTURE_LOOKUP, 0));
+	assert(img_shader);
+	img_shader->bind();
+
+	DrawViewQuad();
+
+	img_shader->unbind();
+	data_buffer->unbind_texture(flvr::AttachmentPoint::Color(1));
+
+	//bind fbo for final composition
+	flvr::FramebufferStateGuard fbg(*data_buffer);
+	data_buffer->set_blend_enabled(0, true);
+	data_buffer->set_blend_func(0,
+		flvr::BlendFactor::DstColor, flvr::BlendFactor::Zero,
+		flvr::BlendFactor::Zero, flvr::BlendFactor::One);
+	data_buffer->set_depth_test_enabled(false);
+	data_buffer->set_draw_enabled(flvr::AttachmentPoint::Color(1), false);
+	glbin_framebuffer_manager.bind(data_buffer);
+
+	fx_mip_buffer->generate_mipmap(flvr::AttachmentPoint::Color(0));
+	fx_mip_buffer->bind_texture(flvr::AttachmentPoint::Color(0), 0);
+
+	//2d adjustment
+	img_shader = glbin_shader_manager.shader(gstImgShader,
+		flvr::ShaderParams::Img(IMG_SHDR_DEPTH_TO_SCATTERING, 0));
+	assert(img_shader);
+	img_shader->bind();
+
+	img_shader->setLocalParam(0, 1.0 / nx, 1.0 / ny, 3.5, 7.0);
+	img_shader->setLocalParam(1, 2.0, 3.0, 2.0, 2.0);
+
+	DrawViewQuad();
+
+	img_shader->unbind();
+	fx_mip_buffer->unbind_texture(flvr::AttachmentPoint::Color(0));
+}
+
+void ViewRenderer::DrawOverlayShadowMesh(double darkness)
+{
+	int nx, ny;
+	GetRenderSize(nx, ny);
+
+	//shadow pass
+	//bind the fbo
+	auto fx_mip_buffer = glbin_framebuffer_manager.framebuffer(
+		flvr::FBRole::RenderColorMipmap, nx, ny, gstRBFxMip);
+	assert(fx_mip_buffer);
+	fx_mip_buffer->set_clear_color({ 1.0f, 1.0f, 1.0f, 1.0f });
+	fx_mip_buffer->set_blend_enabled_all(false);
+	glbin_framebuffer_manager.bind(fx_mip_buffer);
+	fx_mip_buffer->clear_base(true, false);
+
+	auto data_buffer = GetDataFramebuffer();
+	assert(data_buffer);
+	data_buffer->bind_texture(flvr::AttachmentPoint::Color(1), 0);
+
+	auto img_shader = glbin_shader_manager.shader(gstImgShader,
+		flvr::ShaderParams::Img(IMG_SHDR_DEPTH_TO_GRADIENT, 0));
+	assert(img_shader);
+	img_shader->bind();
+
+	img_shader->setLocalParam(0, 1.0 / nx, 1.0 / ny, 1.0, 0.0);
+	img_shader->setLocalParam(1,
+		glbin_settings.m_shadow_dir_x,
+		glbin_settings.m_shadow_dir_y, 0.0, 0.0);
+
+	DrawViewQuad();
+
+	img_shader->unbind();
+	data_buffer->unbind_texture(flvr::AttachmentPoint::Color(1));
+
+	//bind fbo for final composition
+	flvr::FramebufferStateGuard fbg(*data_buffer);
+	data_buffer->set_blend_enabled(0, true);
+	data_buffer->set_blend_func(0,
+		flvr::BlendFactor::DstColor, flvr::BlendFactor::Zero,
+		flvr::BlendFactor::Zero, flvr::BlendFactor::One);
+	data_buffer->set_depth_test_enabled(false);
+	glbin_framebuffer_manager.bind(data_buffer);
+
+	//build mipmap
+	fx_mip_buffer->generate_mipmap(flvr::AttachmentPoint::Color(0));
+	fx_mip_buffer->bind_texture(flvr::AttachmentPoint::Color(0), 0);
+
+	//2d adjustment
+	img_shader = glbin_shader_manager.shader(gstImgShader,
+		flvr::ShaderParams::Img(IMG_SHDR_GRADIENT_TO_SHADOW, 0));
+	assert(img_shader);
+	img_shader->bind();
+
+	img_shader->setLocalParam(0, 1.0 / nx, 1.0 / ny, std::max(m_scale_factor, 1.0), 0.0);
+	img_shader->setLocalParam(1, std::sqrt(darkness), 4.0, 0.0, 0.0);
+	//2d adjustment
+
+	DrawViewQuad();
+
+	img_shader->unbind();
+	fx_mip_buffer->unbind_texture(flvr::AttachmentPoint::Color(0));
+}
+
+void ViewRenderer::DrawOverlayOutlineMesh()
+{
+	int nx, ny;
+	GetRenderSize(nx, ny);
+
+	//shadow pass
+	//bind the fbo
+	auto fx_mip_buffer = glbin_framebuffer_manager.framebuffer(
+		flvr::FBRole::RenderColorMipmap, nx, ny, gstRBFxMip);
+	assert(fx_mip_buffer);
+	fx_mip_buffer->set_blend_enabled_all(false);
+	glbin_framebuffer_manager.bind(fx_mip_buffer);
+
+	auto data_buffer = GetDataFramebuffer();
+	assert(data_buffer);
+	data_buffer->bind_texture(flvr::AttachmentPoint::Color(1), 0);
+
+	auto img_shader = glbin_shader_manager.shader(gstImgShader,
+		flvr::ShaderParams::Img(IMG_SHDR_TEXTURE_LOOKUP, 0));
+	assert(img_shader);
+	img_shader->bind();
+
+	DrawViewQuad();
+
+	img_shader->unbind();
+	data_buffer->unbind_texture(flvr::AttachmentPoint::Color(1));
+
+	//bind fbo for final composition
+	flvr::FramebufferStateGuard fbg(*data_buffer);
+	data_buffer->set_blend_enabled(0, true);
+	data_buffer->set_blend_func(0,
+		flvr::BlendFactor::SrcAlpha, flvr::BlendFactor::OneMinusSrcAlpha,
+		flvr::BlendFactor::Zero, flvr::BlendFactor::One);
+	data_buffer->set_depth_test_enabled(false);
+	data_buffer->set_draw_enabled(flvr::AttachmentPoint::Color(1), false);
+	glbin_framebuffer_manager.bind(data_buffer);
+
+	fx_mip_buffer->bind_texture(flvr::AttachmentPoint::Color(0), 0);
+
+	//2d adjustment
+	img_shader = glbin_shader_manager.shader(gstImgShader,
+		flvr::ShaderParams::Img(IMG_SHDR_DEPTH_TO_OUTLINES, 0));
+	assert(img_shader);
+	img_shader->bind();
+
+	img_shader->setLocalParam(0, 1.0 / nx, 1.0 / ny, 0.3, 0.5);
+	fluo::Color c = GetTextColor();
+	img_shader->setLocalParam(1, c.r(), c.g(), c.b(), 1.0);
+
+	DrawViewQuad();
+
+	img_shader->unbind();
+	fx_mip_buffer->unbind_texture(flvr::AttachmentPoint::Color(0));
+}
+
+//get mesh effects
+bool ViewRenderer::CheckMeshShadowExist(double& val)
+{
+	for (auto& it : m_layer_list)
+	{
+		if (!it)
+			continue;
+		if (it->IsA() == 3)
+		{
+			auto md = std::dynamic_pointer_cast<MeshData>(it);
+			if (md && md->GetDisp())
+			{
+				val = md->GetShadowIntensity();
+				return md->GetShadowEnable();
+			}
+		}
+		else if (it->IsA() == 6)
+		{
+			auto group = std::dynamic_pointer_cast<MeshGroup>(it);
+			if (group && group->GetDisp())
+			{
+				for (int j = 0; j < group->GetMeshNum(); j++)
+				{
+					auto md = group->GetMeshData(j);
+					if (md && md->GetDisp())
+					{
+						val = md->GetShadowIntensity();
+						return md->GetShadowEnable();
+					}
+				}
+			}
+		}
+	}
+	val = 0.0;
+	return false;
+}
+
+bool ViewRenderer::CheckMeshOutlineExist()
+{
+	for (auto& it : m_layer_list)
+	{
+		if (!it)
+			continue;
+		if (it->IsA() == 3)
+		{
+			auto md = std::dynamic_pointer_cast<MeshData>(it);
+			if (md && md->GetDisp())
+			{
+				return md->GetOutline();
+			}
+		}
+		else if (it->IsA() == 6)
+		{
+			auto group = std::dynamic_pointer_cast<MeshGroup>(it);
+			if (group && group->GetDisp())
+			{
+				for (int j = 0; j < group->GetMeshNum(); j++)
+				{
+					auto md = group->GetMeshData(j);
+					if (md && md->GetDisp())
+					{
+						return md->GetOutline();
+					}
+				}
+			}
+		}
+	}
+	return false;
 }
 

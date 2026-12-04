@@ -110,10 +110,27 @@ namespace flrd
 										//3: draw volume after 14 and before 15 (13, 14, 15)
 										//4: same as 3 (14, 15)
 										//5: same as 2 (15)
+		//effect overlays
+		void DrawOverlayScatteringMesh();
+		void DrawOverlayShadowMesh(double darkenss);
+		void DrawOverlayOutlineMesh();
+		//get mesh effects and return strength/darkness
+		bool CheckMeshShadowExist(double& val);
+		bool CheckMeshOutlineExist();
 
 		//draw quad for framebuffer texture
 		void DrawViewQuad();
 
+		//data elements
+		void DrawBounds();
+		//other data types
+		void DrawAnnots();
+		//rulers
+		void DrawRulers();
+		//cells
+		void DrawCells();
+		//tracks
+		void DrawTracks();
 		//draw view parts
 		void DrawGradBg();
 		void DrawGrid();
@@ -143,6 +160,7 @@ namespace flrd
 		void SetSortBricks();
 
 		//buffers
+		std::string GetBufferName(const std::string& base, int sn = -1) const;
 		void PrepareStereoFramebuffer();
 		//framebuffer for final output including vr and lg
 		void BindViewBaseFramebuffer();
@@ -153,6 +171,7 @@ namespace flrd
 		std::shared_ptr<flvr::Framebuffer> PrepareDataFramebuffer(int nx, int ny);
 		std::shared_ptr<flvr::Framebuffer> GetDataFramebuffer() const;
 		void DrawDataFramebuffer();
+		void DrawPeelBuffers();
 
 		//transform
 		void HandleProjection(int nx, int ny, bool vr = false);

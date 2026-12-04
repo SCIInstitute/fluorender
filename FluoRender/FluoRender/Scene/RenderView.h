@@ -214,7 +214,6 @@ public:
 	bool GetKeepEnlarge() const { return m_keep_enlarge; }
 	void ResetEnlarge() { if (m_enlarge) m_enlarge = false; }
 
-	std::string GetBufferName(const std::string& base, int sn = -1) const;
 	//handle
 	void SetHandle(void* hWnd) { m_hWnd = hWnd; }
 	void* GetHandle() { return m_hWnd; }
@@ -579,7 +578,6 @@ private:
 	//hud
 	bool m_retain_finalbuffer;	//sometimes we don't redraw everything,
 								//just use the final buffer from last draw
-	bool m_draw_annotdata;
 	bool m_draw_camctr;
 	double m_camctr_size;
 	int m_draw_info;
@@ -866,29 +864,13 @@ private:
 	void DrawOverlayScatteringVolume(const std::vector<std::weak_ptr<VolumeData>>& list);
 	void DrawOverlayShadowVolume(const std::vector<std::weak_ptr<VolumeData>>& list);
 	void DrawOverlayOutlineVolume(const std::vector<std::weak_ptr<VolumeData>>& list);
-	void DrawOverlayScatteringMesh();
-	void DrawOverlayShadowMesh(double darkenss);
-	void DrawOverlayOutlineMesh();
-	//get mesh effects and return strength/darkness
-	bool CheckMeshShadowExist(double &val);
-	bool CheckMeshOutlineExist();
 
-	//other data types
-	void DrawAnnots();
-	//rulers
-	void DrawRulers();
-	//cells
-	void DrawCells();
 	//draw highlighted comps
 	void GetCellPoints(fluo::BBox& box,
 		fluo::Point& p1, fluo::Point& p2, fluo::Point& p3, fluo::Point& p4,
 		fluo::Transform& mv, fluo::Transform& p) const;
 	unsigned int GenerateCellVerts(std::vector<float>& verts);
-	//tracks
-	void DrawTracks();
 	//clipping planes
-	//data elements
-	void DrawBounds();
 
 	//interactive tools
 
@@ -977,5 +959,22 @@ private:
 	glm::mat4 saved_;
 };
 
+class FogGuard
+{
+public:
+	explicit FogGuard(RenderView& view)
+		: view_(view),
+		saved_(view.GetFog())
+	{
+	}
 
+	~FogGuard()
+	{
+		view_.SetFog(saved_);
+	}
+
+private:
+	RenderView& view_;
+	bool saved_;
+};
 #endif//_RENDERVIEW_H_
