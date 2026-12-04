@@ -34,6 +34,8 @@ DEALINGS IN THE SOFTWARE.
 #include <Value.hpp>
 #include <StopWatch.hpp>
 #include <glm/glm.hpp>
+#include <glm/gtc/matrix_transform.hpp>
+#include <glm/gtc/type_ptr.hpp>
 #include <string>
 #include <memory>
 #include <optional>
@@ -141,6 +143,7 @@ public:
 	bool GetRetainFinalBuffer() const { return m_retain_finalbuffer; }
 	void SetDrawInfo(int val) { m_draw_info = val; }
 	int GetDrawInfo() const { return m_draw_info; }
+	double GetScaleFactor() const { return m_scale_factor; }
 
 	//layer list
 	std::vector<std::shared_ptr<TreeLayer>>& GetLayerList() { return m_layer_list; }
@@ -300,10 +303,6 @@ public:
 	//randomize color
 	void RandomizeColor();
 
-	//handle camera
-	void GetCameraSettings(glm::vec3& eye, glm::vec3& center, glm::vec3& up);
-	void GetCameraSettingsOrthoFligt(glm::vec3& eye, glm::vec3& center, float& dist) const;
-	float GetDistancePerspFlight() const;
 	//camera operations
 	fluo::Vector GetTranslations() const;
 	void SetTranslations(const fluo::Vector& val);
@@ -319,6 +318,7 @@ public:
 	void SetCenters(const fluo::Point& val);
 	double GetCenterEyeDist() const { return m_distance; }
 	void SetCenterEyeDist(double dist) { m_distance = dist; }
+	double ComputeCenterEyeDist() const { return m_radius / tan(d2r(m_aov / 2.0)) / m_scale_factor; }
 	double GetInitDist() const { return m_init_dist; }
 	void SetInitDist(double dist) { m_init_dist = dist; }
 	double GetRadius() const { return m_radius; }
@@ -327,6 +327,24 @@ public:
 	double Get121ScaleFactor() const;
 	void SetScale121();
 	void SetPinRotCenter(bool, bool);
+	void ComputeOrtho(double aspect)
+	{
+		m_ortho_left = -m_radius * aspect / m_scale_factor;
+		m_ortho_right = -m_ortho_left;
+		m_ortho_bottom = -m_radius / m_scale_factor;
+		m_ortho_top = -m_ortho_bottom;
+	}
+	fluo::Vector GetCameraTranslation() const { return m_cam_trans; }
+	void SetCameraTranslation(const fluo::Vector& t) { m_cam_trans = t; }
+	fluo::Vector GetCameraUp() const { return m_cam_up; }
+	fluo::Point GetCameraCenter() const { return m_cam_ctr; }
+	glm::mat4 ComputePerspectiveProjection(double aspect) const {
+		return glm::perspective(glm::radians(m_aov), aspect, m_near_clip, m_far_clip);
+	}
+	glm::mat4 ComputeOrthographicProjection() const {
+		return glm::ortho(m_ortho_left, m_ortho_right, m_ortho_bottom, m_ortho_top,
+		-m_far_clip / 100.0, m_far_clip);
+	}
 
 	//object operations
 	fluo::Point GetObjCenters() const;
@@ -346,6 +364,7 @@ public:
 	void SetRotLock(bool mode) { m_rot_lock = mode; }
 	bool GetRotLock() const { return m_rot_lock; }
 	//lock cam center
+	fluo::Point GetLockCenter() const { return m_lock_center; }
 	void SetLockCamObject(bool bval) { m_lock_cam_object = bval; }
 	bool GetLockCamObject() const { return m_lock_cam_object; }
 	void SetLockCenter();
@@ -366,6 +385,10 @@ public:
 	double GetFarClip() const { return m_far_clip; }
 	void SetFarClip(double fc) { m_far_clip = fc; }
 	fluo::Ray GetViewRay() const;
+	double GetOrthoLeft() const { return m_ortho_left; }
+	double GetOrthoRight() const { return m_ortho_right; }
+	double GetOrthoTop() const { return m_ortho_top; }
+	double GetOrthoBottom() const { return m_ortho_bottom; }
 
 	//force clear
 	void SetForceClear(bool val) { m_force_clear = val; m_retain_finalbuffer = !val; }

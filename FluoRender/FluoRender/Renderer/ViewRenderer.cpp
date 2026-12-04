@@ -47,6 +47,8 @@ DEALINGS IN THE SOFTWARE.
 #include <ImgShader.h>
 #include <VertexArray.h>
 #include <image_capture_factory.h>
+#include <VolumeData.h>
+#include <VolumePoint.h>
 
 using namespace flrd;
 
@@ -865,37 +867,44 @@ void ViewRenderer::ClearViewBaseFramebuffer()
 
 void ViewRenderer::HandleProjection(int nx, int ny, bool vr)
 {
-	if (ny == 0 || m_aov == 0 || m_scale_factor == 0)
+	auto view = view_.lock();
+	if (!view)
 		return;
 
-	if (m_cam_mode == 0)
-		m_distance = m_radius / tan(d2r(m_aov / 2.0)) / m_scale_factor;
+	double aov = view->GetAov();
+	double scale_factor = view->GetScaleFactor();
+	if (ny == 0 || aov == 0 || scale_factor == 0)
+		return;
+
+	int cam_mode = view->GetCamMode();
+	if (cam_mode == 0)
+		view->SetCenterEyeDist(
+			view->ComputeCenterEyeDist());
 
 	double aspect = (double)nx / (double)ny;
-	m_ortho_left = -m_radius * aspect / m_scale_factor;
-	m_ortho_right = -m_ortho_left;
-	m_ortho_bottom = -m_radius / m_scale_factor;
-	m_ortho_top = -m_ortho_bottom;
+	view->ComputeOrtho(aspect);
 
 	bool normal_proj = true;
 	if (vr)
 	{
-		if (m_use_openxr)
+		if (view->GetUseOpenXr())
 		{
 			//get projection matrix
-			m_proj_mat = glbin_xr_renderer->GetProjectionMatrix(m_vr_eye_idx);
+			view->SetProjection(
+				glbin_xr_renderer->GetProjectionMatrix(
+					view->GetVrEyeIndex()));
 			normal_proj = false;
 		}
 		else if (glbin_settings.m_hologram_mode == 2)
 		{
-			fluo::Vector side = GetSide();
+			fluo::Vector side = view->ComputeSideVec();
 			glm::vec3 eye, center, up;
 			GetCameraSettings(eye, center, up);
 			glbin_lg_renderer.SetCameraSide(glm::vec3(side.x(), side.y(), side.z()));
-			float dist = static_cast<float>(m_distance);
-			if (m_cam_mode == 1)
+			float dist = static_cast<float>(view->GetCenterEyeDist());
+			if (view->GetVrEyeIndex() == 1)
 			{
-				if (m_persp)
+				if (view->GetPersp())
 					dist = GetDistancePerspFlight();
 				else
 					GetCameraSettingsOrthoFligt(eye, center, dist);
@@ -905,76 +914,82 @@ void ViewRenderer::HandleProjection(int nx, int ny, bool vr)
 			}
 			glbin_lg_renderer.SetCamera(eye, center, up, dist);
 			glbin_lg_renderer.SetProjection(
-				glm::radians(m_aov),
+				glm::radians(view->GetAov()),
 				aspect,
-				m_near_clip,
-				m_far_clip,
-				m_ortho_left,
-				m_ortho_right,
-				m_ortho_top,
-				m_ortho_bottom);
-			glbin_lg_renderer.HandleProjection(m_persp);
-			m_proj_mat = glbin_lg_renderer.GetProjectionMatrix();
+				view->GetNearClip(),
+				view->GetFarClip(),
+				view->GetOrthoLeft(),
+				view->GetOrthoRight(),
+				view->GetOrthoTop(),
+				view->GetOrthoBottom());
+			glbin_lg_renderer.HandleProjection(view->GetPersp());
+			view->SetProjection(glbin_lg_renderer.GetProjectionMatrix());
 			normal_proj = false;
 		}
 	}
 
 	if (normal_proj)
 	{
-		if (m_persp)
+		if (view->GetPersp())
 		{
-			m_proj_mat = glm::perspective(glm::radians(m_aov), aspect, m_near_clip, m_far_clip);
+			view->SetProjection(
+				view->ComputePerspectiveProjection(aspect));
 		}
 		else
 		{
-			m_proj_mat = glm::ortho(m_ortho_left, m_ortho_right, m_ortho_bottom, m_ortho_top,
-				-m_far_clip / 100.0, m_far_clip);
+			view->SetProjection(
+				view->ComputeOrthographicProjection());
 		}
 	}
 }
 
 void ViewRenderer::HandleCamera(bool vr)
 {
+	auto view = view_.lock();
+	if (!view)
+		return;
+
 	glm::vec3 eye, center, up;
 	GetCameraSettings(eye, center, up);
 
 	bool normal_camera = true;
 	if (vr)
 	{
-		if (m_use_openxr)
+		if (view->GetUseOpenXr())
 		{
 			if (glbin_settings.m_mv_hmd)
 			{
 				//get tracking pose matrix
-				glm::mat4 mv_hmd = glbin_xr_renderer->GetModelViewMatrix(m_vr_eye_idx);
-				m_mv_mat = glm::lookAt(eye, center, up);
-				m_mv_mat = mv_hmd * m_mv_mat;
+				glm::mat4 mv_hmd = glbin_xr_renderer->GetModelViewMatrix(view->GetVrEyeIndex());
+				mv_hmd = mv_hmd * glm::lookAt(eye, center, up);
+				view->SetModelView(mv_hmd);
 			}
 			else
 			{
-				m_mv_mat = glm::lookAt(eye, center, up);
+				view->SetModelView(glm::lookAt(eye, center, up));
 			}
 			normal_camera = false;
 		}
 		else if (glbin_settings.m_hologram_mode)
 		{
-			fluo::Vector side = GetSide();
+			fluo::Vector side = view->ComputeSideVec();
 			if (glbin_settings.m_hologram_mode == 1)
 			{
-				side *= (m_vr_eye_idx ? 1.0 : -1.0) * glbin_settings.m_eye_dist / 2.0;
+				side *= (view->GetVrEyeIndex() ? 1.0 : -1.0) * glbin_settings.m_eye_dist / 2.0;
 				glm::vec3 offset(side.x(), side.y(), side.z());
-				m_mv_mat = glm::lookAt(
+				view->SetModelView(
+					glm::lookAt(
 					eye + offset,
 					center + offset,
-					up);
+					up));
 				normal_camera = false;
 			}
 			else if (glbin_settings.m_hologram_mode == 2)
 			{
-				glbin_lg_renderer.HandleCamera(m_persp);
+				glbin_lg_renderer.HandleCamera(view->GetPersp());
 				glm::vec3 new_eye, new_center, new_up;
 				glbin_lg_renderer.GetCamera(new_eye, new_center, new_up);
-				m_mv_mat = glm::lookAt(new_eye, new_center, new_up);
+				view->SetModelView(glm::lookAt(new_eye, new_center, new_up));
 				normal_camera = false;
 			}
 		}
@@ -982,15 +997,16 @@ void ViewRenderer::HandleCamera(bool vr)
 
 	if (normal_camera)
 	{
-		m_mv_mat = glm::lookAt(eye, center, up);
+		view->SetModelView(glm::lookAt(eye, center, up));
 	}
 
-	if (m_lock_cam_object)
+	if (view->GetLockCamObject())
 	{
 		//rotate first
 		glm::vec3 v1(0, 0, -1);//initial cam direction
-		glm::mat4 mv_mat = GetDrawMat();
-		glm::vec4 lock_ctr(m_lock_center.x(), m_lock_center.y(), m_lock_center.z(), 1);
+		glm::mat4 mv_mat = view->ComputeDrawMat();
+		fluo::Point loc_ctr = view->GetLockCenter();
+		glm::vec4 lock_ctr(loc_ctr.x(), loc_ctr.y(), loc_ctr.z(), 1);
 		lock_ctr = mv_mat * lock_ctr;
 		glm::vec3 v2(lock_ctr);
 		v2 = glm::normalize(v2);
@@ -1006,8 +1022,66 @@ void ViewRenderer::HandleCamera(bool vr)
 		glm::mat3 rot3(1);
 		rot3 += vx + vx2 / (1 + c);
 		glm::mat4 rot4(rot3);
-		m_mv_mat = rot4 * glm::lookAt(eye, center, up);
+		view->SetModelView(rot4 * glm::lookAt(eye, center, up));
 	}
+}
+
+void ViewRenderer::GetCameraSettings(glm::vec3& eye, glm::vec3& center, glm::vec3& up)
+{
+	auto view = view_.lock();
+	if (!view)
+		return;
+
+	fluo::Vector pos = view->GetCameraTranslation();
+	pos.normalize();
+	if (view->GetCamMode() == 1)
+		pos *= 0.1;
+	else
+		pos *= view->GetCenterEyeDist();
+	view->SetCameraTranslation(pos);
+
+	eye = glm::vec3(pos.x(), pos.y(), pos.z());
+	center = glm::vec3(0.0);
+	fluo::Vector cam_up = view->GetCameraUp();
+	up = glm::vec3(cam_up.x(), cam_up.y(), cam_up.z());
+
+	if (view->GetCamMode() == 1)
+	{
+		fluo::Point cam_ctr = view->GetCameraCenter();
+		center = glm::vec3(cam_ctr.x(), cam_ctr.y(), cam_ctr.z());
+		eye += center;
+	}
+}
+
+void ViewRenderer::GetCameraSettingsOrthoFligt(glm::vec3& eye, glm::vec3& center, float& dist) const
+{
+	auto view = view_.lock();
+	dist = view->ComputeCenterEyeDist();
+	fluo::Vector cam_trans = view->GetCameraTranslation();
+	glm::vec3 dir(cam_trans.x(), cam_trans.y(), cam_trans.z());
+	dir = glm::normalize(dir);
+	dir *= dist;
+	eye = dir;
+	center = glm::vec3(0.0);
+}
+
+float ViewRenderer::GetDistancePerspFlight() const
+{
+	auto view = view_.lock();
+	auto cur_vd = view->GetCurrentVolume();
+	if (!cur_vd)
+		return 0.0f;
+	fluo::Point p, ip;
+	auto size = view->GetCanvasSize();
+	int nx = size.w();
+	int ny = size.h();
+	int mode = 2;
+	if (cur_vd->GetRenderMode() == flvr::RenderMode::Mip)
+		mode = 1;
+	glbin_volume_point.SetVolumeData(cur_vd);
+	double dist = glbin_volume_point.GetPointVolume(nx / 2.0, ny / 2.0,
+		mode, false, 0.01, p, ip);
+	return dist;
 }
 
 void ViewRenderer::DrawViewQuad()

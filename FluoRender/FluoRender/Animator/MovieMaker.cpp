@@ -1749,7 +1749,7 @@ void MovieMaker::MakeKeysLookingGlass(int frames)
 	double t = glbin_interpolator.GetLastT();
 	if (t > 0.0) t += frames;
 
-	fluo::Vector side = view->GetSide();
+	fluo::Vector side = view->ComputeSideVec();
 	fluo::Vector trans = side * (view->m_ortho_right - view->m_ortho_left);
 	trans /= 4;
 

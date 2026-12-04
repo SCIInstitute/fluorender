@@ -92,8 +92,6 @@ DEALINGS IN THE SOFTWARE.
 #include <RendererFactory.h>
 #include <compatibility.h>
 #include <Debug.h>
-#include <glm/gtc/matrix_transform.hpp>
-#include <glm/gtc/type_ptr.hpp>
 #include <array>
 #if defined(_WIN32) && defined(USE_XINPUT)
 #include <XInput/XboxController.h>
@@ -2144,51 +2142,6 @@ void RenderView::RandomizeColor()
 	}
 }
 
-void RenderView::GetCameraSettings(glm::vec3& eye, glm::vec3& center, glm::vec3& up)
-{
-	fluo::Vector pos = m_cam_trans;
-	pos.normalize();
-	if (m_cam_mode == 1)
-		pos *= 0.1;
-	else
-		pos *= m_distance;
-	m_cam_trans = pos;
-
-	eye = glm::vec3(m_cam_trans.x(), m_cam_trans.y(), m_cam_trans.z());
-	center = glm::vec3(0.0);
-	up = glm::vec3(m_cam_up.x(), m_cam_up.y(), m_cam_up.z());
-
-	if (m_cam_mode == 1)
-	{
-		center = glm::vec3(m_cam_ctr.x(), m_cam_ctr.y(), m_cam_ctr.z());
-		eye += center;
-	}
-}
-
-void RenderView::GetCameraSettingsOrthoFligt(glm::vec3& eye, glm::vec3& center, float& dist) const
-{
-	dist = m_radius / tan(d2r(m_aov / 2.0)) / m_scale_factor;
-	glm::vec3 dir(m_cam_trans.x(), m_cam_trans.y(), m_cam_trans.z());
-	dir = glm::normalize(dir);
-	dir *= dist;
-	eye = dir;
-	center = glm::vec3(0.0);
-}
-
-float RenderView::GetDistancePerspFlight() const
-{
-	auto cur_vd = m_cur_vol.lock();
-	fluo::Point p, ip;
-	int nx = GetCanvasSize().w();
-	int ny = GetCanvasSize().h();
-	int mode = 2;
-	if (cur_vd->GetRenderMode() == flvr::RenderMode::Mip)
-		mode = 1;
-	glbin_volume_point.SetVolumeData(cur_vd);
-	double dist = glbin_volume_point.GetPointVolume(nx / 2.0, ny / 2.0,
-		mode, false, 0.01, p, ip);
-	return dist;
-}
 
 //camera operations
 fluo::Vector RenderView::GetTranslations() const
