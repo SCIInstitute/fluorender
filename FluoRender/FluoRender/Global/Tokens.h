@@ -135,6 +135,14 @@ DEALINGS IN THE SOFTWARE.
 #define gstCamCenterRenderer "cam center renderer"
 #define gstViewRenderer "view renderer"
 #define gstMeshRenderer "mesh renderer"
+#define gstGradientBackgroundRenderer "gradient background renderer"
+#define gstViewGridRenderer "view grid renderer"
+#define gstTextRenderer "text renderer"
+#define gstLegendRenderer "legend renderer"
+#define gstScaleBarRenderer "scale bar renderer"
+#define gstColormapRenderer "colormap renderer"
+#define gstCropFrameRenderer "crop frame renderer"
+#define gstInfoRenderer "info renderer"
 
 //root
 #define gstRoot "Scene Graph"

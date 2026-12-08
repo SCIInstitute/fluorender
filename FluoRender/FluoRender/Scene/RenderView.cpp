@@ -5233,68 +5233,6 @@ unsigned int RenderView::GenerateCellVerts(std::vector<float>& verts)
 	return num;
 }
 
-void RenderView::DrawText(
-	double x, double y, int nx, int ny,
-	const std::wstring& name, const fluo::Color& color,
-	double font_height,
-	bool highlighted)
-{
-	auto va_legend_squares =
-		glbin_vertex_array_manager.vertex_array(flvr::VAType::VA_Legend_Squares);
-	assert(va_legend_squares);
-
-	auto base_buffer = glbin_framebuffer_manager.current();
-	assert(base_buffer);
-	flvr::FramebufferStateGuard fbg(*base_buffer);
-	base_buffer->set_blend_enabled_all(false);
-	base_buffer->set_depth_test_enabled(false);
-	base_buffer->set_cull_face_enabled(false);
-	base_buffer->apply_state();
-
-	float sx, sy;
-	sx = static_cast<float>(2.0 / nx);
-	sy = static_cast<float>(2.0 / ny);
-	glm::mat4 proj_mat = glm::ortho(0.0f, float(nx), 0.0f, float(ny));
-
-	auto shader = glbin_shader_manager.shader(gstImgShader,
-		flvr::ShaderParams::Img(IMG_SHDR_DRAW_GEOMETRY, 0));
-	assert(shader);
-	shader->bind();
-
-	shader->setLocalParamMatrix(0, glm::value_ptr(proj_mat));
-
-	std::vector<std::pair<unsigned int, double>> params;
-	params.push_back(std::pair<unsigned int, double>(0, x + 0.2*font_height));
-	params.push_back(std::pair<unsigned int, double>(1, ny - y + 0.2*font_height));
-	params.push_back(std::pair<unsigned int, double>(2, x + 0.8*font_height));
-	params.push_back(std::pair<unsigned int, double>(3, ny - y + 0.8*font_height));
-	va_legend_squares->set_param(params);
-	va_legend_squares->draw_begin();
-	fluo::Color text_color = GetTextColor();
-	shader->setLocalParam(0, text_color.r(), text_color.g(), text_color.b(), 1.0);
-	va_legend_squares->draw_legend_square(0);
-	shader->setLocalParam(0, color.r(), color.g(), color.b(), 1.0);
-	va_legend_squares->draw_legend_square(1);
-	va_legend_squares->draw_end();
-
-	shader->unbind();
-
-	float px1 = static_cast<float>(x + font_height - nx / 2.0);
-	float py1 = static_cast<float>(ny / 2.0 - y + 0.25 * font_height);
-	m_text_renderer->render_text(
-		name, text_color,
-		px1*sx, py1*sy, sx, sy);
-	if (highlighted)
-	{
-		px1 -= 0.5;
-		py1 += 0.5;
-		m_text_renderer->render_text(
-			name, color,
-			px1*sx, py1*sy, sx, sy);
-	}
-	//fbg exits
-}
-
 void RenderView::SetColormapColors(int colormap, const fluo::Color &c1, const fluo::Color& c2, double inv)
 {
 	switch (colormap)

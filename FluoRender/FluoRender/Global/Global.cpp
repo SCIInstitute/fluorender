@@ -77,7 +77,6 @@ DEALINGS IN THE SOFTWARE.
 #include <VolCalShader.h>
 #include <ImgShader.h>
 #include <LightFieldShader.h>
-#include <TextRenderer.h>
 #include <MshShader.h>
 #include <Project.h>
 #include <MeshDefault.h>
@@ -92,6 +91,14 @@ DEALINGS IN THE SOFTWARE.
 #include <CamCenterRenderer.h>
 #include <ViewRenderer.h>
 #include <MeshRenderer.h>
+#include <GradientBackgroundRenderer.h>
+#include <ViewGridRenderer.h>
+#include <TextRenderer.h>
+#include <LegendRenderer.h>
+#include <ScaleBarRenderer.h>
+#include <ColormapRenderer.h>
+#include <CropFrameRenderer.h>
+#include <InfoRenderer.h>
 
 using namespace fluo;
 
@@ -304,7 +311,7 @@ Global::Global() :
 	kernel_factory_(std::make_unique<flvr::KernelFactory>()),
 	framebuffer_manager_(std::make_unique<flvr::FramebufferManager>()),
 	vertex_array_manager_(std::make_unique<flvr::VertexArrayManager>()),
-	text_texture_manager_(std::make_unique<flvr::FontGlyphManager>()),
+	text_texture_manager_(std::make_unique<flrd::FontGlyphManager>()),
 	shader_manager_(std::make_unique<flvr::ShaderProgramManager>()),
 	fb_state_tracker_(std::make_unique<flvr::FramebufferStateTracker>()),
 	coordinator_(std::make_unique<Coordinator>()),
@@ -373,6 +380,22 @@ void Global::BuildFactories()
 		[]() { return std::make_shared<flrd::ViewRenderer>(); });
 	m_renderer_factory->registerRenderer(gstMeshRenderer,
 		[]() { return std::make_shared<flrd::MeshRenderer>(); });
+	m_renderer_factory->registerRenderer(gstGradientBackgroundRenderer,
+		[]() { return std::make_shared<flrd::GradientBackgroundRenderer>(); });
+	m_renderer_factory->registerRenderer(gstViewGridRenderer,
+		[]() { return std::make_shared<flrd::ViewGridRenderer>(); });
+	m_renderer_factory->registerRenderer(gstTextRenderer,
+		[]() { return std::make_shared<flrd::TextRenderer>(); });
+	m_renderer_factory->registerRenderer(gstLegendRenderer,
+		[]() { return std::make_shared<flrd::LegendRenderer>(); });
+	m_renderer_factory->registerRenderer(gstScaleBarRenderer,
+		[]() { return std::make_shared<flrd::ScaleBarRenderer>(); });
+	m_renderer_factory->registerRenderer(gstColormapRenderer,
+		[]() { return std::make_shared<flrd::ColormapRenderer>(); });
+	m_renderer_factory->registerRenderer(gstCropFrameRenderer,
+		[]() { return std::make_shared<flrd::CropFrameRenderer>(); });
+	m_renderer_factory->registerRenderer(gstInfoRenderer,
+		[]() { return std::make_shared<flrd::InfoRenderer>(); });
 }
 
 //locale
@@ -768,7 +791,7 @@ flvr::VertexArrayManager& Global::get_vertex_array_manager()
 	return *vertex_array_manager_;
 }
 
-flvr::FontGlyphManager& Global::get_text_tex_manager()
+flrd::FontGlyphManager& Global::get_text_tex_manager()
 {
 	return *text_texture_manager_;
 }

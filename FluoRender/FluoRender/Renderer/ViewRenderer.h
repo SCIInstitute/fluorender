@@ -140,7 +140,7 @@ namespace flrd
 		void DrawScaleBar();
 		void DrawColormap();
 		void DrawCropFrame();
-		void DrawInfo(int nx, int ny, bool intactive);
+		void DrawInfo();
 
 		//painting
 		void DrawBrushOutlines();

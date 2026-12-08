@@ -144,6 +144,9 @@ public:
 	void SetDrawInfo(int val) { m_draw_info = val; }
 	int GetDrawInfo() const { return m_draw_info; }
 	double GetScaleFactor() const { return m_scale_factor; }
+	bool GetPinCameraCenter() const { return m_pin_rot_ctr; }
+	double GetCameraCenterSize() const { return m_camctr_size; }
+	int GetColormapDisp() const { return m_colormap_disp; }
 
 	//layer list
 	std::vector<std::shared_ptr<TreeLayer>>& GetLayerList() { return m_layer_list; }
@@ -441,8 +444,12 @@ public:
 
 	//scale bar
 	void SetScalebarDisp(int disp) { m_scalebar_disp = disp; }
+	int GetScalebarDisp() const { return m_scalebar_disp; }
 	void SetScaleBarLen(double len) { m_sb_length = len; }
+	double GetScaleBarLen() const { return m_sb_length; }
 	void SetSBText(const std::wstring text) { m_sb_text = text; }
+	std::wstring GetScaleBarText() { return m_sb_text; }
+	void SetScaleBarHeight(double val) { m_sb_height = val; }
 
 	//gamma settings
 	fluo::Color GetGammaColor() const { return m_gamma; }
@@ -841,9 +848,6 @@ private:
 	glm::mat4 m_proj_mat;
 	glm::mat4 m_tex_mat = glm::mat4(1.0);
 
-	//text renderer
-	std::unique_ptr<flvr::TextRenderer> m_text_renderer;
-
 	//enlargement
 	bool m_keep_enlarge;
 	bool m_enlarge;
@@ -898,9 +902,6 @@ private:
 	//interactive tools
 
 	//other hud elements
-	void DrawText(double x, double y, int nx, int ny,
-		const std::wstring& name, const fluo::Color& color,
-		double font_height, bool hilighted = false);
 	void SetColormapColors(int colormap, const fluo::Color &c1, const fluo::Color& c2, double inv);
 
 	//info and frame not saved by capture

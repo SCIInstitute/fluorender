@@ -29,6 +29,7 @@ DEALINGS IN THE SOFTWARE.
 #ifndef _TEXTRENDERER_H_
 #define _TEXTRENDERER_H_
 
+#include <BaseRenderer.h>
 #include <string>
 #include <map>
 #include <memory>
@@ -47,8 +48,12 @@ namespace fluo
 
 namespace flvr
 {
-	// Forward declarations
 	class ImageTexture;
+}
+
+namespace flrd
+{
+	// Forward declarations
 
 	// ---------------------------------------------
 	// FontGlyph
@@ -69,8 +74,8 @@ namespace flvr
 		bool valid() const { return valid_; }
 		bool match(wchar_t ch) const { return ch_ == ch; }
 
-		ImageTexture& texture() { return *texture_; }
-		const ImageTexture& texture() const { return *texture_; }
+		flvr::ImageTexture& texture() { return *texture_; }
+		const flvr::ImageTexture& texture() const { return *texture_; }
 
 	public:
 		// Glyph metrics (FreeType-based)
@@ -85,7 +90,7 @@ namespace flvr
 		wchar_t ch_;
 		bool valid_ = false;
 
-		std::shared_ptr<ImageTexture> texture_;
+		std::shared_ptr<flvr::ImageTexture> texture_;
 
 		friend class FontGlyphManager;
 	};
@@ -126,24 +131,46 @@ namespace flvr
 		double enlarge_scale_ = 1.0;
 	};
 
-	// ---------------------------------------------
-	// TextRenderer
-	// ---------------------------------------------
-	// Stateless renderer that draws text using glyphs
-	class TextRenderer
+	struct TextRenderContext : public RenderContext
+	{
+		std::wstring text;
+		fluo::Color color;
+		float x = 0.0f;
+		float y = 0.0f;
+		float sx = 1.0f;
+		float sy = 1.0f;
+	};
+
+	class TextRenderer : public BaseRenderer
 	{
 	public:
 		TextRenderer();
 		~TextRenderer();
 
-		void render_text(const std::wstring& text,
-			const fluo::Color& color,
-			float x, float y,
-			float sx, float sy);
+		void setContext(const std::shared_ptr<RenderContext>& context) override
+		{
+			context_ = std::dynamic_pointer_cast<TextRenderContext>(context);
+		}
 
-		float render_text_length(const std::wstring& text);
+		std::shared_ptr<RenderContext> getContext() override
+		{
+			return context_;
+		}
+
+		void render() override;
+
+		float predict_length();
+
+		std::string type() const override
+		{
+			return "TextRenderer";
+		}
+
+	private:
+		std::shared_ptr<TextRenderContext> context_;
+		
 	};
 
-} // namespace flvr
+} // namespace flrd
 
 #endif // _TEXTRENDERER_H_
