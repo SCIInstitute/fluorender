@@ -279,8 +279,8 @@ void MainFrameAgent::ApplySettings()
 	else
 		p /= "FreeSans.ttf";
 	font_file = p.wstring();
-	glbin_text_tex_manager.load_face(font_file);
-	glbin_text_tex_manager.set_size(glbin_settings.m_text_size);
+	glbin_font_glyph_manager.load_face(font_file);
+	glbin_font_glyph_manager.set_size(glbin_settings.m_text_size);
 
 	glbin_states.m_status_str = std::string(fluo::AppTitle) + " started normally.";
 
@@ -307,7 +307,7 @@ void MainFrameAgent::PreShutdown()
 	glbin.clear_python();
 
 	//release
-	glbin_text_tex_manager.clear();
+	glbin_font_glyph_manager.clear();
 	flvr::KernelProgram::release_context();
 
 	glbin_brush_def.Set(glbin_vol_selector);

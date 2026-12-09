@@ -853,8 +853,8 @@ void SettingDlgAgent::SetFont()
 	glbin_settings.m_font_file = str + L".ttf";
 	std::filesystem::path p = GetDataRoot();
 	p = p / "Fonts" / (str + L".ttf");
-	glbin_text_tex_manager.load_face(p.wstring());
-	glbin_text_tex_manager.set_size(glbin_settings.m_text_size);
+	glbin_font_glyph_manager.load_face(p.wstring());
+	glbin_font_glyph_manager.set_size(glbin_settings.m_text_size);
 	NotifyViewUpdate({ gstNull });
 }
 
@@ -868,7 +868,7 @@ void SettingDlgAgent::SetFontSize()
 	if (ival <= 0)
 		return;
 	glbin_settings.m_text_size = ival;
-	glbin_text_tex_manager.set_size(ival);
+	glbin_font_glyph_manager.set_size(ival);
 	NotifyViewUpdate({ gstNull });
 }
 

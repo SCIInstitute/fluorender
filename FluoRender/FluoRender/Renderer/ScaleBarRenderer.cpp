@@ -37,6 +37,7 @@ DEALINGS IN THE SOFTWARE.
 #include <MovieMaker.h>
 #include <ShaderProgram.h>
 #include <ImgShader.h>
+#include <FontGlyph.h>
 
 using namespace flrd;
 
@@ -78,7 +79,7 @@ void ScaleBarRenderer::render()
 	fluo::Color text_color = view->GetTextColor();
 	float font_height = 0;
 	if (draw_text)
-		font_height = static_cast<float>(glbin_text_tex_manager.get_size() + 3.0);
+		font_height = static_cast<float>(glbin_font_glyph_manager.get_size() + 3.0);
 
 	std::vector<std::pair<unsigned int, double>> params;
 	if (view->GetDrawCropFrame())

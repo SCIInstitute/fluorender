@@ -34,10 +34,11 @@ DEALINGS IN THE SOFTWARE.
 #include <Quaternion.h>
 #include <TextRenderer.h>
 #include <ShaderProgram.h>
-#include <TextureRenderer.h>
+#include <RendererFactory.h>
 #include <RulerHandler.h>
 #include <ImgShader.h>
 #include <VertexArray.h>
+#include <FontGlyph.h>
 #include <Ruler.h>
 #include <Color.h>
 #include <Point.h>
@@ -111,14 +112,14 @@ unsigned int RulerRenderer::DrawVerts(std::vector<float> &verts, int sel_mode)
 	verts.clear();
 
 	size_t tseq_cur_num;
-	if (view->m_frame_num_type == 1)
-		tseq_cur_num = view->m_param_cur_num;
+	if (view->GetFrameNumType() == 1)
+		tseq_cur_num = view->GetParamCurrentFrame();
 	else
-		tseq_cur_num = view->m_tseq_cur_num;
+		tseq_cur_num = view->GetSeqCurrentFrame();
 	bool persp = view->GetPersp();
 	int nx = view->GetCanvasSize().w();
 	int ny = view->GetCanvasSize().h();
-	float w = glbin_text_tex_manager.get_size() / 4.0f;
+	float w = glbin_font_glyph_manager.get_size() / 4.0f;
 	float px, py;
 
 	fluo::Transform mv, p;
@@ -558,11 +559,11 @@ void RulerRenderer::DrawTextAt(int nx, int ny)
 {
 	auto view = settings_->view.lock();
 	size_t tseq_cur_num;
-	if (view->m_frame_num_type == 1)
-		tseq_cur_num = view->m_param_cur_num;
+	if (view->GetFrameNumType() == 1)
+		tseq_cur_num = view->GetParamCurrentFrame();
 	else
-		tseq_cur_num = view->m_tseq_cur_num;
-	float w = glbin_text_tex_manager.get_size() / 4.0f;
+		tseq_cur_num = view->GetSeqCurrentFrame();
+	float w = glbin_font_glyph_manager.get_size() / 4.0f;
 	float sx, sy;
 	sx = static_cast<float>(2.0 / nx);
 	sy = static_cast<float>(2.0 / ny);
@@ -575,8 +576,12 @@ void RulerRenderer::DrawTextAt(int nx, int ny)
 	mv.set(glm::value_ptr(mv_mat));
 	glm::mat4 proj_mat = view->GetProjection();
 	p.set(glm::value_ptr(proj_mat));
-	flvr::TextRenderer* text_renderer = view->GetTextRenderer();
+	auto base = glbin_renderer_factory.getOrCreate(gstTextRenderer);
+	auto text_renderer = std::dynamic_pointer_cast<TextRenderer>(base);
 	if (!text_renderer)
+		return;
+	auto text_context = std::dynamic_pointer_cast<TextRenderContext>(text_renderer->getContext());
+	if (!text_context)
 		return;
 	size_t rwt = tseq_cur_num;
 	auto ruler_list = m_ruler_list.All();
@@ -600,10 +605,13 @@ void RulerRenderer::DrawTextAt(int nx, int ny)
 			p2 = p.transform(p2);
 			p2x = static_cast<float>(p2.x()*nx / 2.0);
 			p2y = static_cast<float>(p2.y()*ny / 2.0);
-			text_renderer->render_text(
-				ruler->GetName(),
-				c,
-				(p2x + w)*sx, (p2y + w)*sy, sx, sy);
+			text_context->text = ruler->GetName();
+			text_context->color = c;
+			text_context->x = (p2x + w) * sx;
+			text_context->y = (p2y + w) * sy;
+			text_context->sx = sx;
+			text_context->sy = sy;
+			text_renderer->render();
 		}
 	}
 }

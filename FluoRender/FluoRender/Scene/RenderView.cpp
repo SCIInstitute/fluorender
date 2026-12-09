@@ -2284,6 +2284,29 @@ void RenderView::SetPinRotCenter(bool pin, bool update)
 		m_update_rot_ctr = true;
 }
 
+void RenderView::GetCameraSettings(glm::vec3& eye, glm::vec3& center, glm::vec3& up)
+{
+	fluo::Vector pos = m_cam_trans;
+	pos.normalize();
+	if (m_cam_mode == 1)
+		pos *= 0.1;
+	else
+		pos *= m_distance;
+	m_cam_trans = pos;
+
+	eye = glm::vec3(pos.x(), pos.y(), pos.z());
+	center = glm::vec3(0.0);
+	fluo::Vector cam_up = m_cam_up;
+	up = glm::vec3(cam_up.x(), cam_up.y(), cam_up.z());
+
+	if (m_cam_mode == 1)
+	{
+		fluo::Point cam_ctr = m_cam_ctr;
+		center = glm::vec3(cam_ctr.x(), cam_ctr.y(), cam_ctr.z());
+		eye += center;
+	}
+}
+
 //object operations
 fluo::Point RenderView::GetObjCenters() const
 {
@@ -3560,11 +3583,6 @@ void RenderView::SetLinkedDist(fluo::ClipPlane i, int val)
 	SyncClippingBoxes(m_clipping_box);
 }
 
-flvr::TextRenderer* RenderView::GetTextRenderer() const
-{
-	return m_text_renderer.get();
-}
-
 std::optional<std::reference_wrapper<flrd::RulerList>> RenderView::GetRulerList() const
 {
 	if (m_ruler_list)
@@ -3698,7 +3716,7 @@ void RenderView::GetTraces(bool update) const
 void RenderView::SetEnlarge(bool value)
 {
 	if (m_enlarge && !value)
-		glbin_text_tex_manager.set_enlarge_scale(1);
+		glbin_font_glyph_manager.set_enlarge_scale(1);
 	m_enlarge = value;
 	if (m_enlarge)
 	{
@@ -3714,7 +3732,7 @@ void RenderView::SetEnlargeScale(double value)
 	m_enlarge_scale = value;
 	if (m_enlarge)
 	{
-		glbin_text_tex_manager.set_enlarge_scale(m_enlarge_scale);
+		glbin_font_glyph_manager.set_enlarge_scale(m_enlarge_scale);
 		m_gl_size = Size2D(static_cast<int>(std::round(m_size.w() * m_enlarge_scale)),
 			static_cast<int>(std::round(m_size.h() * m_enlarge_scale)));
 	}
@@ -5189,7 +5207,7 @@ void RenderView::GetCellPoints(fluo::BBox& box,
 
 unsigned int RenderView::GenerateCellVerts(std::vector<float>& verts)
 {
-	float w = glbin_text_tex_manager.get_size() / 4.0f;
+	float w = glbin_font_glyph_manager.get_size() / 4.0f;
 	float px = 0, py = 0;
 
 	fluo::Transform mv;

@@ -84,6 +84,7 @@ DEALINGS IN THE SOFTWARE.
 #include <Coordinator.h>
 #include <FluiBuilder.h>
 #include <ShaderProgram.h>
+#include <FontGlyph.h>
 //renderers
 #include <RendererFactory.h>
 #include <ClippingBoxRenderer.h>
@@ -311,7 +312,7 @@ Global::Global() :
 	kernel_factory_(std::make_unique<flvr::KernelFactory>()),
 	framebuffer_manager_(std::make_unique<flvr::FramebufferManager>()),
 	vertex_array_manager_(std::make_unique<flvr::VertexArrayManager>()),
-	text_texture_manager_(std::make_unique<flrd::FontGlyphManager>()),
+	font_glyph_manager_(std::make_unique<flvr::FontGlyphManager>()),
 	shader_manager_(std::make_unique<flvr::ShaderProgramManager>()),
 	fb_state_tracker_(std::make_unique<flvr::FramebufferStateTracker>()),
 	coordinator_(std::make_unique<Coordinator>()),
@@ -791,9 +792,9 @@ flvr::VertexArrayManager& Global::get_vertex_array_manager()
 	return *vertex_array_manager_;
 }
 
-flrd::FontGlyphManager& Global::get_text_tex_manager()
+flvr::FontGlyphManager& Global::get_font_glyph_manager()
 {
-	return *text_texture_manager_;
+	return *font_glyph_manager_;
 }
 
 flvr::ShaderProgramManager& Global::get_shader_manager()

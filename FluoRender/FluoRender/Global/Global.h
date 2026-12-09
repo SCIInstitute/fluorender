@@ -84,7 +84,6 @@ namespace flrd
 	class Clusterizer;
 	class BaseConvVolMesh;
 	class ColorMesh;
-	class FontGlyphManager;
 
 	class RendererFactory;
 }
@@ -95,6 +94,7 @@ namespace flvr
 	class VertexArrayManager;
 	class ShaderProgramManager;
 	class FramebufferStateTracker;
+	class FontGlyphManager;
 }
 
 #define glbin fluo::Global::instance()
@@ -147,7 +147,7 @@ namespace flvr
 #define glbin_kernel_factory fluo::Global::instance().get_kernel_factory()
 #define glbin_framebuffer_manager fluo::Global::instance().get_framebuffer_manager()
 #define glbin_vertex_array_manager fluo::Global::instance().get_vertex_array_manager()
-#define glbin_text_tex_manager fluo::Global::instance().get_text_tex_manager()
+#define glbin_font_glyph_manager fluo::Global::instance().get_font_glyph_manager()
 #define glbin_shader_manager fluo::Global::instance().get_shader_manager()
 #define glbin_fb_state_tracker fluo::Global::instance().get_framebuffer_state_tracker()
 //agents
@@ -268,7 +268,7 @@ namespace fluo
 		flvr::KernelFactory& get_kernel_factory();
 		flvr::FramebufferManager& get_framebuffer_manager();
 		flvr::VertexArrayManager& get_vertex_array_manager();
-		flrd::FontGlyphManager& get_text_tex_manager();
+		flvr::FontGlyphManager& get_font_glyph_manager();
 		flvr::ShaderProgramManager& get_shader_manager();
 		flvr::FramebufferStateTracker& get_framebuffer_state_tracker();
 
@@ -354,7 +354,7 @@ namespace fluo
 		//vertex arrays
 		std::unique_ptr<flvr::VertexArrayManager> vertex_array_manager_;
 		//text texture
-		std::unique_ptr<flrd::FontGlyphManager> text_texture_manager_;
+		std::unique_ptr<flvr::FontGlyphManager> font_glyph_manager_;
 		//shader manager
 		std::unique_ptr<flvr::ShaderProgramManager> shader_manager_;
 		//fb state tracker

@@ -177,7 +177,6 @@ namespace flrd
 		void HandleProjection(int nx, int ny, bool vr = false);
 		void HandleCamera(bool vr = false);
 		//handle camera
-		void GetCameraSettings(glm::vec3& eye, glm::vec3& center, glm::vec3& up);
 		void GetCameraSettingsOrthoFligt(glm::vec3& eye, glm::vec3& center, float& dist) const;
 		float GetDistancePerspFlight() const;
 

@@ -348,6 +348,7 @@ public:
 		return glm::ortho(m_ortho_left, m_ortho_right, m_ortho_bottom, m_ortho_top,
 		-m_far_clip / 100.0, m_far_clip);
 	}
+	void GetCameraSettings(glm::vec3& eye, glm::vec3& center, glm::vec3& up);
 
 	//object operations
 	fluo::Point GetObjCenters() const;
@@ -436,6 +437,9 @@ public:
 	//3d batch file calculation
 	void Get3DBatRange(int &start_frame, int &end_frame);
 	void Set3DBatFrame(int frame, int start_frame, int end_frame, bool rewind);
+	int GetFrameNumType() { return m_frame_num_type; }
+	int GetParamCurrentFrame() { return m_param_cur_num; }
+	int GetSeqCurrentFrame() { return m_tseq_cur_num; }
 
 	//frame for capturing
 	void EnableCropFrame() { m_draw_crop_frame = true; }
@@ -501,9 +505,6 @@ public:
 	//interpolation
 	void SetIntp(bool mode) { m_intp = mode; }
 	bool GetIntp() const { return m_intp; }
-
-	//text renderer
-	flvr::TextRenderer* GetTextRenderer() const;
 
 	//rulers
 	std::optional<std::reference_wrapper<flrd::RulerList>> GetRulerList() const;

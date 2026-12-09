@@ -39,6 +39,7 @@ DEALINGS IN THE SOFTWARE.
 #include <VertexArray.h>
 #include <ShaderProgram.h>
 #include <ImgShader.h>
+#include <FontGlyph.h>
 
 using namespace flrd;
 
@@ -56,7 +57,7 @@ void LegendRenderer::render()
 		return;
 
 	float font_height =
-		glbin_text_tex_manager.get_size() + 3.0f;
+		glbin_font_glyph_manager.get_size() + 3.0f;
 
 	int nx, ny;
 	view->GetRenderSize(nx, ny);

@@ -911,7 +911,7 @@ void ViewRenderer::HandleProjection(int nx, int ny, bool vr)
 		{
 			fluo::Vector side = view->ComputeSideVec();
 			glm::vec3 eye, center, up;
-			GetCameraSettings(eye, center, up);
+			view->GetCameraSettings(eye, center, up);
 			glbin_lg_renderer.SetCameraSide(glm::vec3(side.x(), side.y(), side.z()));
 			float dist = static_cast<float>(view->GetCenterEyeDist());
 			if (view->GetVrEyeIndex() == 1)
@@ -962,7 +962,7 @@ void ViewRenderer::HandleCamera(bool vr)
 		return;
 
 	glm::vec3 eye, center, up;
-	GetCameraSettings(eye, center, up);
+	view->GetCameraSettings(eye, center, up);
 
 	bool normal_camera = true;
 	if (vr)
@@ -1035,33 +1035,6 @@ void ViewRenderer::HandleCamera(bool vr)
 		rot3 += vx + vx2 / (1 + c);
 		glm::mat4 rot4(rot3);
 		view->SetModelView(rot4 * glm::lookAt(eye, center, up));
-	}
-}
-
-void ViewRenderer::GetCameraSettings(glm::vec3& eye, glm::vec3& center, glm::vec3& up)
-{
-	auto view = view_.lock();
-	if (!view)
-		return;
-
-	fluo::Vector pos = view->GetCameraTranslation();
-	pos.normalize();
-	if (view->GetCamMode() == 1)
-		pos *= 0.1;
-	else
-		pos *= view->GetCenterEyeDist();
-	view->SetCameraTranslation(pos);
-
-	eye = glm::vec3(pos.x(), pos.y(), pos.z());
-	center = glm::vec3(0.0);
-	fluo::Vector cam_up = view->GetCameraUp();
-	up = glm::vec3(cam_up.x(), cam_up.y(), cam_up.z());
-
-	if (view->GetCamMode() == 1)
-	{
-		fluo::Point cam_ctr = view->GetCameraCenter();
-		center = glm::vec3(cam_ctr.x(), cam_ctr.y(), cam_ctr.z());
-		eye += center;
 	}
 }
 
@@ -1673,7 +1646,7 @@ void ViewRenderer::ResetEnlarge()
 		flvr::TextureRenderer::get_start_update_loop() &&
 		!flvr::TextureRenderer::get_done_update_loop())
 		return;
-	glbin_text_tex_manager.set_enlarge_scale(1);
+	glbin_font_glyph_manager.set_enlarge_scale(1);
 	if (m_enlarge)
 		m_gl_size = Size2D(static_cast<int>(std::round(m_size.w() * m_enlarge_scale)),
 			static_cast<int>(std::round(m_size.h() * m_enlarge_scale)));
