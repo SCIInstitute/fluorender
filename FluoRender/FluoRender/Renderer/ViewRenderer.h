@@ -144,11 +144,6 @@ namespace flrd
 
 		//painting
 		void DrawBrushOutlines();
-		void DrawBrushCircles(
-			double cx, double cy,
-			double r1, double r2,
-			fluo::Color& color,
-			glm::mat4& matrix);
 		void GenerateBrushStrokes();
 		void DrawBrushStrokes();
 

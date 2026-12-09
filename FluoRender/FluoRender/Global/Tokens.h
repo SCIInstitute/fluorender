@@ -143,6 +143,8 @@ DEALINGS IN THE SOFTWARE.
 #define gstColormapRenderer "colormap renderer"
 #define gstCropFrameRenderer "crop frame renderer"
 #define gstInfoRenderer "info renderer"
+#define gstBrushOutlineRenderer "brush outline renderer"
+#define gstBrushStrokeRenderer "brush stroke renderer"
 
 //root
 #define gstRoot "Scene Graph"

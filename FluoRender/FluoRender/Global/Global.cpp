@@ -100,6 +100,8 @@ DEALINGS IN THE SOFTWARE.
 #include <ColormapRenderer.h>
 #include <CropFrameRenderer.h>
 #include <InfoRenderer.h>
+#include <BrushOutlineRenderer.h>
+#include <BrushStrokeRenderer.h>
 
 using namespace fluo;
 
@@ -397,6 +399,10 @@ void Global::BuildFactories()
 		[]() { return std::make_shared<flrd::CropFrameRenderer>(); });
 	m_renderer_factory->registerRenderer(gstInfoRenderer,
 		[]() { return std::make_shared<flrd::InfoRenderer>(); });
+	m_renderer_factory->registerRenderer(gstBrushOutlineRenderer,
+		[]() { return std::make_shared<flrd::BrushOutlineRenderer>(); });
+	m_renderer_factory->registerRenderer(gstBrushStrokeRenderer,
+		[]() { return std::make_shared<flrd::BrushStrokeRenderer>(); });
 }
 
 //locale

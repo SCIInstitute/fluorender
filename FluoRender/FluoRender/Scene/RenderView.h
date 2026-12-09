@@ -191,7 +191,24 @@ public:
 	bool GetDrawCameraCenter() const { return m_draw_camctr; }
 	bool GetDrawLegend() const { return m_draw_legend; }
 	bool GetDrawCropFrame() const { return m_draw_crop_frame; }
-	bool GetDrawBrush() const { return m_draw_brush; }
+	bool GetDrawBrush() const
+	{
+		return m_draw_brush &&
+			PointInView();
+	}
+	//determine if point in current view
+	bool PointInView() const
+	{
+		if (old_mouse_X < m_client_x ||
+			old_mouse_X > m_client_x +
+			m_client_w * m_dpi_factor ||
+			old_mouse_Y < m_client_y ||
+			old_mouse_Y > m_client_y +
+			m_client_h * m_dpi_factor)
+			return false;
+		else
+			return true;
+	}
 	bool GetPaintEnabled() const { return m_paint_enable; }
 	bool GetDrawBrushStrokes() const { return m_draw_brush_strokes; }
 
@@ -936,15 +953,6 @@ private:
 	void ControllerPan(double dx, double dy, int nx, int ny);
 	void GrabRotate(const glm::mat4& pose);
 
-	//determine if point in current view
-	bool PointInView(int x, int y)
-	{
-		if (x < m_client_x || x > m_client_x + m_client_w * m_dpi_factor ||
-			y < m_client_y || y > m_client_y + m_client_h * m_dpi_factor)
-			return false;
-		else
-			return true;
-	}
 };
 
 class ChannelMixModeGuard
