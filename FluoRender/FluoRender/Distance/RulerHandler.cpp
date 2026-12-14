@@ -1769,9 +1769,8 @@ int RulerHandler::Roi(const std::shared_ptr<Ruler>& ruler)
 	VolumeRoi vr(vd);
 	vr.SetTransform(tf);
 	vr.SetRoi(ruler);
-	int vx, vy;
-	view->GetRenderSize(vx, vy);
-	vr.SetAspect(vx, vy);
+	auto rsize = view->GetRenderSize();
+	vr.SetAspect(rsize.w(), rsize.h());
 	vr.Run();
 	ruler->SetMeanInt(vr.GetResult());
 

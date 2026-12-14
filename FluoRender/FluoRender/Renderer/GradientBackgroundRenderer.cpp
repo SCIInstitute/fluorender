@@ -91,9 +91,9 @@ void GradientBackgroundRenderer::render()
 	float horizon = 0.3f;
 	float band_width = 0.1f;
 	float r = 3.0f; // radius to fully enclose cube
-	int nx, ny;
-	view->GetRenderSize(nx, ny);
-	float aspect = static_cast<float>(nx) / static_cast<float>(ny);
+	auto rsize = view->GetRenderSize();
+	float aspect = static_cast<float>(rsize.w()) /
+		static_cast<float>(rsize.h());
 	double v0, v1, v2, v3, vc;//min angle, band 1, band 2, max value
 	auto compute_angle =
 		[&cam_right, &cam_up, &cam_forward,

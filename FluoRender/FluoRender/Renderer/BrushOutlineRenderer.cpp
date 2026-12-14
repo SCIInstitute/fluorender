@@ -27,17 +27,24 @@ DEALINGS IN THE SOFTWARE.
 */
 
 #include <BrushOutlineRenderer.h>
+#include <Global.h>
+#include <VolumeSelector.h>
+#include <RenderView.h>
 
 using namespace flrd;
 
 void BrushOutlineRenderer::render()
 {
+	auto view = context_->view.lock();
+	if (!view)
+		return;
+
 	double pressure = glbin_vol_selector.GetNormPress();
-	int nx, ny;
-	GetRenderSize(nx, ny);
-	float sx, sy;
-	sx = static_cast<float>(2.0 / nx);
-	sy = static_cast<float>(2.0 / ny);
+	auto rsize = view->GetRenderSize();
+	int nx = rsize.w();
+	int ny = rsize.h();
+	float sx = static_cast<float>(2.0 / nx);
+	float sy = static_cast<float>(2.0 / ny);
 
 	//draw the circles
 	//set up the matrices

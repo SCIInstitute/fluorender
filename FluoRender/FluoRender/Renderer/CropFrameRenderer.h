@@ -57,7 +57,7 @@ namespace flrd
 		}
 
 	private:
-		std::shared_ptr<CropFrameRenderer> context_;
+		std::shared_ptr<CropFrameContext> context_;
 	};
 }
 #endif//CropFrameRenderer_h

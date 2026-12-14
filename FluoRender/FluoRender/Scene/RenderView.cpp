@@ -614,8 +614,9 @@ Size2D RenderView::GetCanvasSize() const
 }
 
 //vr buffers
-void RenderView::GetRenderSize(int &nx, int &ny) const
+Size2D RenderView::GetRenderSize() const
 {
+	int nx, ny;
 	if (m_use_openxr)
 	{
 		nx = glbin_xr_renderer->GetSize(0);
@@ -629,6 +630,12 @@ void RenderView::GetRenderSize(int &nx, int &ny) const
 			!glbin_settings.m_sbs)
 			nx /= 2;
 	}
+	return Size2D(nx, ny);
+}
+
+Size2D RenderView::GetGLSize() const
+{
+	return m_gl_size;
 }
 
 std::string RenderView::GetOGLVersion() const

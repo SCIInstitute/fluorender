@@ -59,8 +59,9 @@ void LegendRenderer::render()
 	float font_height =
 		glbin_font_glyph_manager.get_size() + 3.0f;
 
-	int nx, ny;
-	view->GetRenderSize(nx, ny);
+	auto rsize = view->GetRenderSize();
+	int nx = rsize.w();
+	int ny = rsize.h();
 
 	bool draw_frame = view->GetDrawCropFrame();
 

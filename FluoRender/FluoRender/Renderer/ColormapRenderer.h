@@ -57,7 +57,7 @@ namespace flrd
 		}
 
 	private:
-		std::shared_ptr<ColormapRenderer> context_;
+		std::shared_ptr<ColormapContext> context_;
 	};
 }
 #endif//ColormapRenderer_h

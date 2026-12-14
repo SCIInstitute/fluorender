@@ -27,17 +27,23 @@ DEALINGS IN THE SOFTWARE.
 */
 
 #include <CropFrameRenderer.h>
+#include <RenderView.h>
 
 using namespace flrd;
 
 void CropFrameRenderer::render()
 {
+	auto view = context_->view.lock();
+	if (!view)
+		return;
+
 	auto va_frame =
 		glbin_vertex_array_manager.vertex_array(flvr::VAType::VA_Crop_Frame);
 	assert(va_frame);
 
-	int nx, ny;
-	GetRenderSize(nx, ny);
+	auto rsize = view->GetRenderSize();
+	int nx = rsize.w();
+	int ny = rsize.h();
 	glm::mat4 proj_mat = glm::ortho(float(0), float(nx), float(0), float(ny));
 
 	auto shader = glbin_shader_manager.shader(gstImgShader,

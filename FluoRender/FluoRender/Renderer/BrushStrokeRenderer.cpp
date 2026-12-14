@@ -27,13 +27,19 @@ DEALINGS IN THE SOFTWARE.
 */
 
 #include <BrushStrokeRenderer.h>
+#include <RenderView.h>
 
 using namespace flrd;
 
 void BrushStrokeRenderer::render()
 {
-	int nx, ny;
-	GetRenderSize(nx, ny);
+	auto view = context_->view.lock();
+	if (!view)
+		return;
+
+	auto rsize = view->GetRenderSize();
+	int nx = rsize.w();
+	int ny = rsize.h();
 
 	double pressure = glbin_vol_selector.GetNormPress();
 

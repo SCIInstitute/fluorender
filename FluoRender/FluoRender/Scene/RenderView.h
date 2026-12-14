@@ -248,7 +248,8 @@ public:
 	Size2D GetSize() const { return m_size; }
 	void ResetSize();
 	Size2D GetCanvasSize() const;
-	void GetRenderSize(int& nx, int& ny) const;
+	Size2D GetRenderSize() const;
+	Size2D GetGLSize() const;
 	void SetClient(int x, int y, int w, int h) { m_client_x = x; m_client_y = y; m_client_w = w; m_client_h = h; }
 	void SetDpiFactor(double factor) { m_dpi_factor = factor; }
 	double GetDpiFactor() const { return m_dpi_factor; }

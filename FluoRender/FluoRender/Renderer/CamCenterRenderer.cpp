@@ -92,8 +92,9 @@ void CamCenterRenderer::drawCrosshair(const std::shared_ptr<flvr::VertexArray>& 
 	auto view = settings_->view.lock();
 	if (!view)
 		return;
-	int nx, ny;
-	view->GetRenderSize(nx, ny);
+	auto rsize = view->GetRenderSize();
+	int nx = rsize.w();
+	int ny = rsize.h();
 	glm::mat4 matrix = glm::ortho(-nx / 2.0f, nx / 2.0f, -ny / 2.0f, ny / 2.0f);
 	shader->setLocalParamMatrix(0, glm::value_ptr(matrix));
 	fluo::Color text_color = view->GetTextColor();

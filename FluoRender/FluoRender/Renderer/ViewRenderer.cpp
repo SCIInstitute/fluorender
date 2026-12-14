@@ -61,6 +61,7 @@ DEALINGS IN THE SOFTWARE.
 #include <VolumeData.h>
 #include <VolumePoint.h>
 #include <MeshData.h>
+#include <FontGlyph.h>
 
 using namespace flrd;
 
@@ -117,8 +118,7 @@ bool ViewRenderer::Draw()
 	if (m_resizing)
 		view->SetRetainFinalBuffer(false);
 
-	int nx, ny;
-	view->GetRenderSize(nx, ny);
+	auto rsize = view->GetRenderSize();
 
 	view->SetSortBricks();
 
@@ -148,7 +148,7 @@ bool ViewRenderer::Draw()
 	ClearViewBaseFramebuffer();
 
 	//projection
-	HandleProjection(nx, ny, true);
+	HandleProjection(rsize.w(), rsize.h(), true);
 	//Transformation
 	HandleCamera(true);
 
@@ -492,8 +492,9 @@ void ViewRenderer::DrawData()
 	if (!view)
 		return;
 
-	int nx, ny;
-	view->GetRenderSize(nx, ny);
+	auto rsize = view->GetRenderSize();
+	int nx = rsize.w();
+	int ny = rsize.h();
 
 	auto data_buffer = PrepareDataFramebuffer(nx, ny);
 	assert(data_buffer);
@@ -533,8 +534,9 @@ void ViewRenderer::DrawDataPeel()
 	if (!view)
 		return;
 
-	int nx, ny;
-	view->GetRenderSize(nx, ny);
+	auto rsize = view->GetRenderSize();
+	int nx = rsize.w();
+	int ny = rsize.h();
 
 	auto data_buffer = PrepareDataFramebuffer(nx, ny);
 	assert(data_buffer);
@@ -739,15 +741,16 @@ void ViewRenderer::DrawPeelBuffers()
 	CalcFogRange();
 	view->SetFog(false);
 
-	int nx, ny;
-	view->GetRenderSize(nx, ny);
+	auto rsize = view->GetRenderSize();
 
 	std::shared_ptr<flvr::Framebuffer> peel_buffer;
 	//draw depth values of each layer into the buffers
 	for (int i = 0; i < glbin_settings.m_peeling_layers; i++)
 	{
 		peel_buffer = glbin_framebuffer_manager.framebuffer(
-			flvr::FBRole::Depth, nx, ny, GetBufferName(gstRBPeel, i));
+			flvr::FBRole::Depth,
+			rsize.w(), rsize.h(),
+			GetBufferName(gstRBPeel, i));
 		assert(peel_buffer);
 		glbin_framebuffer_manager.bind(peel_buffer);
 
@@ -791,8 +794,7 @@ void ViewRenderer::PrepareStereoFramebuffer()
 			glbin_xr_renderer->BeginFrame();
 	}
 
-	int nx, ny;
-	view->GetRenderSize(nx, ny);
+	auto rsize = view->GetRenderSize();
 
 	//generate textures & buffer objects
 	//frame buffer for one eye
@@ -803,7 +805,8 @@ void ViewRenderer::PrepareStereoFramebuffer()
 		vr_buf_name = gstRBVrLeft;
 
 	auto vr_buffer = glbin_framebuffer_manager.framebuffer(
-		flvr::FBRole::RenderUChar, nx, ny, vr_buf_name);
+		flvr::FBRole::RenderUChar,
+		rsize.w(), rsize.h(), vr_buf_name);
 	assert(vr_buffer);
 }
 
@@ -1398,10 +1401,16 @@ void ViewRenderer::DrawBrushStrokes()
 
 void ViewRenderer::DrawHologramFramebuffer()
 {
-	int vr_x, vr_y, gl_x, gl_y;
-	view_->GetRenderSize(vr_x, vr_y);
-	gl_x = m_gl_size.w();
-	gl_y = m_gl_size.h();
+	auto view = view_.lock();
+	if (!view)
+		return;
+
+	auto rsize = view->GetRenderSize();
+	int vr_x = rsize.w();
+	int vr_y = rsize.h();
+	auto gsize = view->GetGLSize();
+	int gl_x = gsize.w();
+	int gl_y = gsize.h();
 	if (glbin_settings.m_sbs)
 		vr_x /= 2;
 	int vp_y = static_cast<int>(std::round((double)gl_x * vr_y / vr_x / 2.0));
@@ -1446,7 +1455,7 @@ void ViewRenderer::DrawHologramFramebuffer()
 	//right eye
 	fbos.push_back(buffer_right);
 	//openxr draw
-	if (m_use_openxr)
+	if (view->GetUseOpenXr())
 	{
 		glbin_xr_renderer->Draw(fbos);
 		glbin_xr_renderer->EndFrame();
@@ -1455,10 +1464,12 @@ void ViewRenderer::DrawHologramFramebuffer()
 
 void ViewRenderer::ResetEnlarge()
 {
+	auto view = view_.lock();
+
 	//skip if not done with loop
 	if (glbin_settings.m_mem_swap &&
-		flvr::TextureRenderer::get_start_update_loop() &&
-		!flvr::TextureRenderer::get_done_update_loop())
+		view->GetUpdateLoopStarted() &&
+		view->GetUpdateLoopRunning())
 		return;
 	glbin_font_glyph_manager.set_enlarge_scale(1);
 	if (m_enlarge)

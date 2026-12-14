@@ -27,11 +27,16 @@ DEALINGS IN THE SOFTWARE.
 */
 
 #include <ColormapRenderer.h>
+#include <RenderView.h>
 
 using namespace flrd;
 
 void ColormapRenderer::render()
 {
+	auto view = context_->view.lock();
+	if (!view)
+		return;
+
 	auto cur_vd = m_cur_vol.lock();
 	if (!cur_vd)
 		return;
@@ -60,8 +65,9 @@ void ColormapRenderer::render()
 	if (m_draw_legend)
 		offset = static_cast<float>(glbin_text_tex_manager.get_size() + 3.0);
 
-	int nx, ny;
-	GetRenderSize(nx, ny);
+	auto rsize = view->GetRenderSize();
+	int nx = rsize.w();
+	int ny = rsize.h();
 	float sx, sy;//normalized size
 	sx = static_cast<float>(2.0 / nx);
 	sy = static_cast<float>(2.0 / ny);

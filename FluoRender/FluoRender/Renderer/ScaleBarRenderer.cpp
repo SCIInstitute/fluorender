@@ -60,8 +60,9 @@ void ScaleBarRenderer::render()
 
 	bool draw_text = view->GetScalebarDisp() > 1;
 
-	int nx, ny;
-	view->GetRenderSize(nx, ny);
+	auto rsize = view->GetRenderSize();
+	int nx = rsize.w();
+	int ny = rsize.h();
 	float sb_x, sb_y, sb_w, sb_h;
 	float sx, sy;
 	sx = static_cast<float>(2.0 / nx);
