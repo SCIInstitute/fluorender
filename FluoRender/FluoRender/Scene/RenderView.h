@@ -147,6 +147,7 @@ public:
 	bool GetPinCameraCenter() const { return m_pin_rot_ctr; }
 	double GetCameraCenterSize() const { return m_camctr_size; }
 	int GetColormapDisp() const { return m_colormap_disp; }
+	void CalcFogRange();
 
 	//layer list
 	std::vector<std::shared_ptr<TreeLayer>>& GetLayerList() { return m_layer_list; }
@@ -236,6 +237,15 @@ public:
 	bool GetEnlarge() const { return m_enlarge; }
 	bool GetKeepEnlarge() const { return m_keep_enlarge; }
 	void ResetEnlarge() { if (m_enlarge) m_enlarge = false; }
+	void SetGLSizeEnlarged()
+	{
+		if (m_enlarge)
+			m_gl_size = Size2D(static_cast<int>(std::round(m_size.w() * m_enlarge_scale)),
+				static_cast<int>(std::round(m_size.h() * m_enlarge_scale)));
+		else
+			m_gl_size = m_size;
+	}
+	void GetPixelRect(int& x, int& y, int& w, int& h);
 
 	//handle
 	void SetHandle(void* hWnd) { m_hWnd = hWnd; }

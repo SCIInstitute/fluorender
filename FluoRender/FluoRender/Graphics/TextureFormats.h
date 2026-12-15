@@ -69,6 +69,20 @@ namespace flvr
 		ValueInterpretation::Float
 	};
 
+	inline constexpr TextureFormat RGB8
+	{
+		ChannelLayout::RGB,
+		fluo::DataFormat::UInt8,
+		ValueInterpretation::UNorm
+	};
+
+	inline constexpr TextureFormat RGB32F
+	{
+		ChannelLayout::RGB,
+		fluo::DataFormat::Float32,
+		ValueInterpretation::Float
+	};
+
 	inline constexpr TextureFormat RGBA8
 	{
 		ChannelLayout::RGBA,

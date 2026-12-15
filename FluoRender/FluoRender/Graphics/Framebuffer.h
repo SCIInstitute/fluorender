@@ -46,6 +46,7 @@ namespace flvr
 {
 	class FramebufferFactory;
 	class FramebufferStateGuard;
+	struct TextureFormat;
 
 	enum class FBRole : int
 	{
@@ -174,9 +175,9 @@ namespace flvr
 		//read pick value
 		unsigned int read_pick(int, int);
 		bool read(int x, int y, int width, int height,
-			const AttachmentPoint& ap, GLenum format, GLenum type, void* data);
+			const AttachmentPoint& ap, const TextureFormat& format, void* data);
 		double estimate_pick_threshold(int width, int height,
-			const AttachmentPoint& ap, GLenum format, GLenum type, double scale = 0.8);
+			const AttachmentPoint& ap, const TextureFormat& format, double scale = 0.8);
 
 	private:
 		unsigned int id_ = 0;

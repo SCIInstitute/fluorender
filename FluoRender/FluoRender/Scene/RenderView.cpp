@@ -552,6 +552,51 @@ void RenderView::SetSortBricks()
 	}
 }
 
+void RenderView::CalcFogRange()
+{
+	fluo::Transform mv;
+	mv.set(glm::value_ptr(m_mv_mat));
+
+	double minx, maxx, miny, maxy, minz, maxz;
+	minx = m_bounds.Min().x();
+	maxx = m_bounds.Max().x();
+	miny = m_bounds.Min().y();
+	maxy = m_bounds.Max().y();
+	minz = m_bounds.Min().z();
+	maxz = m_bounds.Max().z();
+
+	std::vector<fluo::Point> points;
+	points.push_back(fluo::Point(minx, miny, minz));
+	points.push_back(fluo::Point(minx, miny, maxz));
+	points.push_back(fluo::Point(minx, maxy, minz));
+	points.push_back(fluo::Point(minx, maxy, maxz));
+	points.push_back(fluo::Point(maxx, miny, minz));
+	points.push_back(fluo::Point(maxx, miny, maxz));
+	points.push_back(fluo::Point(maxx, maxy, minz));
+	points.push_back(fluo::Point(maxx, maxy, maxz));
+
+	fluo::Point p;
+	minz = std::numeric_limits<double>::max();
+	maxz = -std::numeric_limits<double>::max();
+	for (size_t i = 0; i < points.size(); ++i)
+	{
+		p = mv.transform(points[i]);
+		minz = p.z() < minz ? p.z() : minz;
+		maxz = p.z() > maxz ? p.z() : maxz;
+	}
+
+	minz = fabs(minz);
+	maxz = fabs(maxz);
+	m_fog_start = minz < maxz ? minz : maxz;
+	m_fog_end = maxz > minz ? maxz : minz;
+	//if (m_pin_rot_ctr)
+	//{
+	//	p = -mv.transform(m_pin_ctr);
+	//	if (p.z() > m_fog_start && p.z() < m_fog_end)
+	//		m_fog_start = p.z();
+	//}
+}
+
 fluo::Ray RenderView::GetViewRay() const
 {
 	fluo::Transform field_trans;
@@ -3910,6 +3955,34 @@ fluo::Vector RenderView::ComputeSideVec() const
 	m_cam_head.normalize();
 	fluo::Vector side = Cross(m_cam_up, m_cam_head);
 	return side;
+}
+
+void RenderView::GetPixelRect(int& x, int& y, int& w, int& h)
+{
+	if (m_draw_crop_frame)
+	{
+		if (m_enlarge)
+		{
+			x = static_cast<int>(std::round(glbin_moviemaker.GetCropX() * m_enlarge_scale));
+			y = static_cast<int>(std::round(glbin_moviemaker.GetCropY() * m_enlarge_scale));
+			w = static_cast<int>(std::round(glbin_moviemaker.GetCropW() * m_enlarge_scale));
+			h = static_cast<int>(std::round(glbin_moviemaker.GetCropH() * m_enlarge_scale));
+		}
+		else
+		{
+			x = glbin_moviemaker.GetCropX();
+			y = glbin_moviemaker.GetCropY();
+			w = glbin_moviemaker.GetCropW();
+			h = glbin_moviemaker.GetCropH();
+		}
+	}
+	else
+	{
+		x = 0;
+		y = 0;
+		w = m_gl_size.w();
+		h = m_gl_size.h();
+	}
 }
 
 void RenderView::RotateClips()

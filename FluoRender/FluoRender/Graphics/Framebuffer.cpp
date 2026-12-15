@@ -33,6 +33,7 @@
 #include <FramebufferStateTracker.h>
 #include <TextureFormats.h>
 #include <algorithm>
+#include <GLTextureUtils.h>
 #include <compatibility.h>
 #include <Debug.h>
 
@@ -693,7 +694,7 @@ unsigned int Framebuffer::read_pick(int px, int py)
 }
 
 bool Framebuffer::read(int x, int y, int width, int height,
-	const AttachmentPoint& ap, GLenum format, GLenum type, void* data)
+	const AttachmentPoint& ap, const TextureFormat& format, void* data)
 {
 	if (role_ == FBRole::Canvas)
 		return false;
@@ -730,7 +731,10 @@ bool Framebuffer::read(int x, int y, int width, int height,
 
 	// Read pixels from the specified attachment
 	glReadBuffer(to_gl_attachment(ap)); // Optional: if using multiple color attachments
-	glReadPixels(rx, ry, rw, rh, format, type, data);
+	glReadPixels(rx, ry, rw, rh,
+		fluo::gl::GetExternalFormat(format),
+		fluo::gl::GetDataType(format),
+		data);
 
 	// Restore previous framebuffer
 	if (prevFramebuffer != id_)
@@ -742,7 +746,7 @@ bool Framebuffer::read(int x, int y, int width, int height,
 double Framebuffer::estimate_pick_threshold(
 	int width, int height,
 	const AttachmentPoint& ap,
-	GLenum format, GLenum type,
+	const TextureFormat& format,
 	double scale)
 {
 	if (role_ == FBRole::Canvas)
@@ -752,7 +756,7 @@ double Framebuffer::estimate_pick_threshold(
 
 	unsigned char pixel[4] = {};
 	bool success = read(width / 2, height / 2, 1, 1,
-		ap, format, type, pixel);
+		ap, format, pixel);
 
 	if (!success)
 		return 0.0;

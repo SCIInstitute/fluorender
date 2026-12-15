@@ -30,6 +30,7 @@ DEALINGS IN THE SOFTWARE.
 #define ViewRenderer_h
 
 #include <BaseRenderer.h>
+#include <glm/glm.hpp>
 #include <memory>
 
 class RenderView;
@@ -187,8 +188,6 @@ namespace flrd
 			int chann, bool fp32,
 			int& x, int& y, int& w, int& h,
 			void** image);
-
-		void CalcFogRange();
 
 	};
 }
