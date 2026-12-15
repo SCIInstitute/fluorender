@@ -55,20 +55,15 @@ namespace flrd
 	{
 	public:
 		RulerRenderer() :
-			settings_(std::make_shared<RulerContext>()) {}
-
-		void setData(const flrd::RulerList& ruler_list)
-		{
-			m_ruler_list = ruler_list;
-		}
+			context_(std::make_shared<RulerContext>()) {}
 
 		void setContext(const std::shared_ptr<RenderContext>& settings) override {
-			settings_ = std::dynamic_pointer_cast<RulerContext>(settings);
+			context_ = std::dynamic_pointer_cast<RulerContext>(settings);
 		}
 
 		std::shared_ptr<RenderContext> getContext() override
 		{
-			return settings_;
+			return context_;
 		}
 
 		void render() override;
@@ -79,7 +74,7 @@ namespace flrd
 
 	private:
 		RulerList m_ruler_list;
-		std::shared_ptr<RulerContext> settings_;
+		std::shared_ptr<RulerContext> context_;
 
 	private:
 		unsigned int DrawVerts(std::vector<float> &verts, int sel_mode);//sel_mode: 0: all; 1: selected; 2 unselected

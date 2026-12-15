@@ -129,7 +129,7 @@ namespace flrd
 		//rulers
 		void DrawRulers();
 		//cells
-		void DrawCells();
+		void DrawCompBoxes();
 		//tracks
 		void DrawTracks();
 		//draw view parts

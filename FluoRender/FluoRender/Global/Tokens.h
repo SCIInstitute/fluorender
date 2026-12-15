@@ -146,6 +146,9 @@ DEALINGS IN THE SOFTWARE.
 #define gstBrushOutlineRenderer "brush outline renderer"
 #define gstBrushStrokeRenderer "brush stroke renderer"
 #define gstBoundRenderer "bound renderer"
+#define gstAnnotRenderer "annot renderer"
+#define gstCompBoxRenderer "comp box renderer"
+#define gstTrackRenderer "track renderer"
 
 //root
 #define gstRoot "Scene Graph"

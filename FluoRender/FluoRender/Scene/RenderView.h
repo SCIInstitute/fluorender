@@ -922,10 +922,6 @@ private:
 	void DrawOverlayOutlineVolume(const std::vector<std::weak_ptr<VolumeData>>& list);
 
 	//draw highlighted comps
-	void GetCellPoints(fluo::BBox& box,
-		fluo::Point& p1, fluo::Point& p2, fluo::Point& p3, fluo::Point& p4,
-		fluo::Transform& mv, fluo::Transform& p) const;
-	unsigned int GenerateCellVerts(std::vector<float>& verts);
 	//clipping planes
 
 	//interactive tools

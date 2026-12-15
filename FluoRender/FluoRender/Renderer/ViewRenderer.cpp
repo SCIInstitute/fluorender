@@ -44,6 +44,10 @@ DEALINGS IN THE SOFTWARE.
 #include <BrushOutlineRenderer.h>
 #include <BrushStrokeRenderer.h>
 #include <BoundRenderer.h>
+#include <AnnotRenderer.h>
+#include <RulerRenderer.h>
+#include <CompBoxRenderer.h>
+#include <TrackRenderer.h>
 #include <MainSettings.h>
 #include <RenderSystem.h>
 #include <Coordinator.h>
@@ -520,7 +524,7 @@ void ViewRenderer::DrawData()
 
 	DrawAnnots();
 
-	DrawCells();
+	DrawCompBoxes();
 
 	DrawTracks();
 
@@ -723,7 +727,7 @@ void ViewRenderer::DrawDataPeel()
 
 	DrawAnnots();
 
-	DrawCells();
+	DrawCompBoxes();
 
 	DrawTracks();
 
@@ -1719,121 +1723,53 @@ void ViewRenderer::DrawBounds()
 
 void ViewRenderer::DrawAnnots()
 {
-	int nx, ny;
-	GetRenderSize(nx, ny);
-	float sx, sy;
-	sx = static_cast<float>(2.0 / nx);
-	sy = static_cast<float>(2.0 / ny);
-	float px, py;
-
-	fluo::Transform mv;
-	fluo::Transform p;
-	mv.set(glm::value_ptr(m_mv_mat));
-	p.set(glm::value_ptr(m_proj_mat));
-
-	fluo::Color text_color = GetTextColor();
-
-	for (auto& it : m_layer_list)
+	auto base = glbin_renderer_factory.getOrCreate(gstAnnotRenderer);
+	auto renderer = std::dynamic_pointer_cast<flrd::AnnotRenderer>(base);
+	if (renderer)
 	{
-		if (!it)
-			continue;
-		if (it->IsA() == 4)
+		auto context = std::dynamic_pointer_cast<flrd::AnnotContext>(renderer->getContext());
+		if (context)
 		{
-			auto ann = std::dynamic_pointer_cast<AnnotData>(it);
-			if (!ann)
-				continue;
-			if (ann->GetDisp())
-			{
-				fluo::Point pos;
-				std::wstring wstr;
-				for (int j = 0; j < ann->GetTextNum(); ++j)
-				{
-					wstr = ann->GetTextText(j);
-					pos = ann->GetTextPos(j);
-					if (!ann->InsideClippingPlanes(pos))
-						continue;
-					pos = ann->GetTextTransformedPos(j);
-					pos = mv.transform(pos);
-					pos = p.transform(pos);
-					if (pos.x() >= -1.0 && pos.x() <= 1.0 &&
-						pos.y() >= -1.0 && pos.y() <= 1.0)
-					{
-						if (m_persp && (pos.z() <= 0.0 || pos.z() >= 1.0))
-							continue;
-						if (!m_persp && (pos.z() >= 0.0 || pos.z() <= -1.0))
-							continue;
-						px = static_cast<float>(pos.x() * nx / 2.0);
-						py = static_cast<float>(pos.y() * ny / 2.0);
-						m_text_renderer->render_text(
-							wstr, text_color,
-							px * sx, py * sy, sx, sy);
-					}
-				}
-			}
+			context->view = view_.lock();
 		}
+		renderer->render();
 	}
 }
 
 void ViewRenderer::DrawRulers()
 {
-	if (m_ruler_list->IsEmpty())
-		return;
 	double width = glbin_settings.m_line_width;
 	auto base = glbin_renderer_factory.getOrCreate(gstRulerRenderer);
 	auto renderer = std::dynamic_pointer_cast<flrd::RulerRenderer>(base);
 	if (renderer)
 	{
 		auto context = std::dynamic_pointer_cast<flrd::RulerContext>(renderer->getContext());
+		if (context)
 		context->line_size = width;
 		context->sel_line_size = width * 1.5;
-		context->view = glbin_current.render_view.lock();
-		renderer->setData(*m_ruler_list);
+		context->view = view_.lock();
 		renderer->render();
 	}
 }
 
 //draw highlighted comps
-void ViewRenderer::DrawCells()
+void ViewRenderer::DrawCompBoxes()
 {
-	if (m_cell_list->empty())
-		return;
-	double width = glbin_settings.m_line_width;
-
-	auto shader = glbin_shader_manager.shader(gstImgShader,
-		flvr::ShaderParams::Img(IMG_SHDR_DRAW_THICK_LINES, 0));
-	assert(shader);
-	shader->bind();
-
-	glm::mat4 matrix = glm::ortho(float(0),
-		float(m_gl_size.w()), float(0), float(m_gl_size.h()));
-	shader->setLocalParamMatrix(0, glm::value_ptr(matrix));
-	shader->setLocalParam(0, m_size.w(), m_size.h(), width, 0.0);
-
-	auto va_rulers =
-		glbin_vertex_array_manager.vertex_array(flvr::VAType::VA_Rulers);
-	assert(va_rulers);
-	std::vector<float> verts;
-	unsigned int num = GenerateCellVerts(verts);
-	if (num)
+	auto base = glbin_renderer_factory.getOrCreate(gstCompBoxRenderer);
+	auto renderer = std::dynamic_pointer_cast<flrd::CompBoxRenderer>(base);
+	if (renderer)
 	{
-		va_rulers->buffer_data(flvr::VABufferType::VABuf_Coord,
-			sizeof(float) * verts.size(),
-			&verts[0], flvr::BufferUsage::StreamDraw);
-		va_rulers->set_param(0, num);
-		va_rulers->draw();
+		auto context = std::dynamic_pointer_cast<flrd::CompBoxContext>(renderer->getContext());
+		if (context)
+		{
+			context->view = view_.lock();
+		}
+		renderer->render();
 	}
-
-	shader->unbind();
 }
 
 void ViewRenderer::DrawTracks()
 {
-	auto cur_vd = m_cur_vol.lock();
-	if (!cur_vd)
-		return;
-	if (!m_track_group)
-		return;
-
 	auto data_buffer = glbin_framebuffer_manager.current();
 	assert(data_buffer);
 	flvr::FramebufferStateGuard fbg(*data_buffer);
@@ -1844,48 +1780,27 @@ void ViewRenderer::DrawTracks()
 	//data_buffer->set_depth_test_enabled(true);
 	data_buffer->apply_state();
 
-	double width = glbin_settings.m_line_width;
-
-	auto spc = cur_vd->GetSpacing();
-	glm::mat4 matrix = glm::scale(m_mv_mat,
-		glm::vec3(spc.x(), spc.y(), spc.z()));
-	matrix = m_proj_mat * matrix;
-
-	auto shader =
-		glbin_shader_manager.shader(gstImgShader,
-			flvr::ShaderParams::Img(IMG_SHDR_DRAW_THICK_LINES, 0));
-	assert(shader);
-	shader->bind();
-
-	shader->setLocalParamMatrix(0, glm::value_ptr(matrix));
-	shader->setLocalParam(0, m_size.w(), m_size.h(), width, 0.0);
-
-	auto va_traces = glbin_vertex_array_manager.vertex_array(flvr::VAType::VA_Traces);
-	assert(va_traces);
-	if (va_traces->get_dirty())
+	auto base = glbin_renderer_factory.getOrCreate(gstTrackRenderer);
+	auto renderer = std::dynamic_pointer_cast<flrd::TrackRenderer>(base);
+	if (renderer)
 	{
-		std::vector<float> verts;
-		unsigned int num = m_track_group->Draw(verts, cur_vd->GetShuffle());
-		if (num)
+		auto context = std::dynamic_pointer_cast<flrd::TrackContext>(renderer->getContext());
+		if (context)
 		{
-			va_traces->buffer_data(flvr::VABufferType::VABuf_Coord,
-				sizeof(float) * verts.size(),
-				&verts[0], flvr::BufferUsage::StreamDraw);
-			va_traces->set_param(0, num);
-			va_traces->draw();
+			context->view = view_.lock();
 		}
+		renderer->render();
 	}
-	else
-		va_traces->draw();
-
-	shader->unbind();
 	//fbg exits
 }
 
-void RenderView::DrawOverlayScatteringMesh()
+void ViewRenderer::DrawOverlayScatteringMesh()
 {
-	int nx, ny;
-	GetRenderSize(nx, ny);
+	auto view = view_.lock();
+
+	auto rsize = view->GetRenderSize();
+	int nx = rsize.w();
+	int ny = rsize.h();
 
 	//shadow pass
 	//bind the fbo
@@ -1939,8 +1854,11 @@ void RenderView::DrawOverlayScatteringMesh()
 
 void ViewRenderer::DrawOverlayShadowMesh(double darkness)
 {
-	int nx, ny;
-	GetRenderSize(nx, ny);
+	auto view = view_.lock();
+
+	auto rsize = view->GetRenderSize();
+	int nx = rsize.w();
+	int ny = rsize.h();
 
 	//shadow pass
 	//bind the fbo
@@ -1990,7 +1908,8 @@ void ViewRenderer::DrawOverlayShadowMesh(double darkness)
 	assert(img_shader);
 	img_shader->bind();
 
-	img_shader->setLocalParam(0, 1.0 / nx, 1.0 / ny, std::max(m_scale_factor, 1.0), 0.0);
+	double scale_factor = view->GetScaleFactor();
+	img_shader->setLocalParam(0, 1.0 / nx, 1.0 / ny, std::max(scale_factor, 1.0), 0.0);
 	img_shader->setLocalParam(1, std::sqrt(darkness), 4.0, 0.0, 0.0);
 	//2d adjustment
 
@@ -2002,8 +1921,11 @@ void ViewRenderer::DrawOverlayShadowMesh(double darkness)
 
 void ViewRenderer::DrawOverlayOutlineMesh()
 {
-	int nx, ny;
-	GetRenderSize(nx, ny);
+	auto view = view_.lock();
+
+	auto rsize = view->GetRenderSize();
+	int nx = rsize.w();
+	int ny = rsize.h();
 
 	//shadow pass
 	//bind the fbo
@@ -2046,7 +1968,7 @@ void ViewRenderer::DrawOverlayOutlineMesh()
 	img_shader->bind();
 
 	img_shader->setLocalParam(0, 1.0 / nx, 1.0 / ny, 0.3, 0.5);
-	fluo::Color c = GetTextColor();
+	fluo::Color c = view->GetTextColor();
 	img_shader->setLocalParam(1, c.r(), c.g(), c.b(), 1.0);
 
 	DrawViewQuad();
@@ -2058,70 +1980,43 @@ void ViewRenderer::DrawOverlayOutlineMesh()
 //get mesh effects
 bool ViewRenderer::CheckMeshShadowExist(double& val)
 {
-	for (auto& it : m_layer_list)
+	auto view = view_.lock();
+	auto list = view->GetMeshList();
+
+	for (auto& it : list)
 	{
-		if (!it)
-			continue;
-		if (it->IsA() == 3)
+		auto md = it.lock();
+		if (md)
 		{
-			auto md = std::dynamic_pointer_cast<MeshData>(it);
-			if (md && md->GetDisp())
+			if (md->GetShadowEnable())
 			{
 				val = md->GetShadowIntensity();
-				return md->GetShadowEnable();
-			}
-		}
-		else if (it->IsA() == 6)
-		{
-			auto group = std::dynamic_pointer_cast<MeshGroup>(it);
-			if (group && group->GetDisp())
-			{
-				for (int j = 0; j < group->GetMeshNum(); j++)
-				{
-					auto md = group->GetMeshData(j);
-					if (md && md->GetDisp())
-					{
-						val = md->GetShadowIntensity();
-						return md->GetShadowEnable();
-					}
-				}
+				return true;
 			}
 		}
 	}
+
 	val = 0.0;
 	return false;
 }
 
 bool ViewRenderer::CheckMeshOutlineExist()
 {
-	for (auto& it : m_layer_list)
+	auto view = view_.lock();
+	auto list = view->GetMeshList();
+
+	for (auto& it : list)
 	{
-		if (!it)
-			continue;
-		if (it->IsA() == 3)
+		auto md = it.lock();
+		if (md)
 		{
-			auto md = std::dynamic_pointer_cast<MeshData>(it);
-			if (md && md->GetDisp())
+			if (md->GetOutline())
 			{
-				return md->GetOutline();
-			}
-		}
-		else if (it->IsA() == 6)
-		{
-			auto group = std::dynamic_pointer_cast<MeshGroup>(it);
-			if (group && group->GetDisp())
-			{
-				for (int j = 0; j < group->GetMeshNum(); j++)
-				{
-					auto md = group->GetMeshData(j);
-					if (md && md->GetDisp())
-					{
-						return md->GetOutline();
-					}
-				}
+				return true;
 			}
 		}
 	}
+
 	return false;
 }
 
