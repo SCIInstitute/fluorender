@@ -105,7 +105,7 @@ namespace flrd
 									//3: draw mesh after 13 and before 15 (13, 14, 15)
 									//4: draw mesh before 15 (at 14) (14, 15)
 									//5: draw mesh at 15 (15)
-		void DrawVolumes(int peel = 0); //0: no dep
+		void DrawVolumeTasks(int peel = 0); //0: no dep
 										//1: draw volume befoew 15 (15)
 										//2: draw volume after 15 (14, 15)
 										//3: draw volume after 14 and before 15 (13, 14, 15)

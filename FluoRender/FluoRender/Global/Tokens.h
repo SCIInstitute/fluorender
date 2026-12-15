@@ -134,6 +134,7 @@ DEALINGS IN THE SOFTWARE.
 #define gstRulerRenderer "ruler renderer"
 #define gstCamCenterRenderer "cam center renderer"
 #define gstViewRenderer "view renderer"
+#define gstVolumeTaskRenderer "volume task renderer"
 #define gstMeshRenderer "mesh renderer"
 #define gstGradientBackgroundRenderer "gradient background renderer"
 #define gstViewGridRenderer "view grid renderer"
