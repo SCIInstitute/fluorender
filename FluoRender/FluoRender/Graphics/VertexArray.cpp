@@ -304,7 +304,7 @@ void VertexArray::set_param(unsigned int index, double val)
 }
 
 void VertexArray::set_param(
-	std::vector<std::pair<unsigned int, double>>& params)
+	const std::vector<std::pair<unsigned int, double>>& params)
 {
 	bool changed = false;
 	for (auto it = params.begin();
@@ -331,7 +331,7 @@ void VertexArray::set_param(
 		update_buffer();
 }
 
-void VertexArray::set_param(fluo::BBox& box)
+void VertexArray::set_param(const fluo::BBox& box)
 {
 	if (bbox_ != box)
 	{
@@ -340,7 +340,7 @@ void VertexArray::set_param(fluo::BBox& box)
 	}
 }
 
-void VertexArray::set_param(std::vector<fluo::Point>& pp)
+void VertexArray::set_param(const std::vector<fluo::Point>& pp)
 {
 	bool update_vertex = false;
 	bool update_index = false;
@@ -379,7 +379,7 @@ void VertexArray::set_param(std::vector<fluo::Point>& pp)
 		update_clip_planes(update_index);
 }
 
-void VertexArray::set_param(std::vector<float>& vts)
+void VertexArray::set_param(const std::vector<float>& vts)
 {
 	bool update_vertex = false;
 	if (float_list_.empty())

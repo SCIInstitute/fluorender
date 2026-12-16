@@ -55,6 +55,7 @@ DEALINGS IN THE SOFTWARE.
 #include <SettingDlgAgent.h>
 #include <MeshListBuilder.h>
 #include <VolumeListBuilder.h>
+#include <AnnotListBuilder.h>
 #include <RenderTaskBuilder.h>
 #include <GlobalStates.h>
 #include <Framebuffer.h>
@@ -134,6 +135,9 @@ bool ViewRenderer::Draw()
 
 	MeshListBuilder mesh_builder(view);
 	mesh_builder.build();
+
+	AnnotListBuilder annot_builder(view);
+	annot_builder.build();
 	
 	if (glbin_states.QuerySelection())
 		m_draw_type = 1;

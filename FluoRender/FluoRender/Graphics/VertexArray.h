@@ -191,10 +191,10 @@ namespace flvr
 
 		//set parameters to generate vertices
 		void set_param(unsigned int, double);
-		void set_param(std::vector<std::pair<unsigned int, double>>& params);
-		void set_param(fluo::BBox &box);//for bounding box
-		void set_param(std::vector<fluo::Point> &pp);//for clipping planes
-		void set_param(std::vector<float> &vts);//for floats
+		void set_param(const std::vector<std::pair<unsigned int, double>>& params);
+		void set_param(const fluo::BBox &box);//for bounding box
+		void set_param(const std::vector<fluo::Point> &pp);//for clipping planes
+		void set_param(const std::vector<float> &vts);//for floats
 		bool get_dirty();//dirty array needs new data and update
 
 		void draw_begin();

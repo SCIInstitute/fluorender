@@ -30,6 +30,7 @@ DEALINGS IN THE SOFTWARE.
 #include <Global.h>
 #include <VolumeSelector.h>
 #include <RenderView.h>
+#include <Color.h>
 
 using namespace flrd;
 

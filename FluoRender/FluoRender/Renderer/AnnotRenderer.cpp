@@ -30,10 +30,13 @@ DEALINGS IN THE SOFTWARE.
 #include <Global.h>
 #include <Tokens.h>
 #include <RenderView.h>
-#include <ShaderProgram.h>
-#include <ImgShader.h>
+#include <AnnotData.h>
 #include <Color.h>
-#include <VertexArray.h>
+#include <Transform.h>
+#include <TextRenderer.h>
+#include <RendererFactory.h>
+#include <glm/glm.hpp>
+#include <glm/gtc/type_ptr.hpp>
 
 using namespace flrd;
 
@@ -43,55 +46,68 @@ void AnnotRenderer::render()
 	if (!view)
 		return;
 
-	int nx, ny;
-	GetRenderSize(nx, ny);
-	float sx, sy;
-	sx = static_cast<float>(2.0 / nx);
-	sy = static_cast<float>(2.0 / ny);
+	auto base = glbin_renderer_factory.getOrCreate(gstTextRenderer);
+	auto text_renderer = std::dynamic_pointer_cast<TextRenderer>(base);
+	if (!text_renderer)
+		return;
+	auto text_context = std::dynamic_pointer_cast<TextRenderContext>(text_renderer->getContext());
+	if (!text_context)
+		return;
+
+	auto rsize = view->GetRenderSize();
+	int nx = rsize.w();
+	int ny = rsize.h();
+	float sx = static_cast<float>(2.0 / nx);
+	float sy = static_cast<float>(2.0 / ny);
 	float px, py;
 
 	fluo::Transform mv;
 	fluo::Transform p;
-	mv.set(glm::value_ptr(m_mv_mat));
-	p.set(glm::value_ptr(m_proj_mat));
+	glm::mat4 vmv = view->GetModelView();
+	glm::mat4 vp = view->GetProjection();
+	mv.set(glm::value_ptr(vmv));
+	p.set(glm::value_ptr(vp));
 
-	fluo::Color text_color = GetTextColor();
+	fluo::Color text_color = view->GetTextColor();
+	bool persp = view->GetPersp();
 
-	for (auto& it : m_layer_list)
+	auto list = view->GetAnnotList();
+	for (auto& it : list)
 	{
-		if (!it)
+		auto ann = it.lock();
+		if (!ann)
 			continue;
-		if (it->IsA() == 4)
+
+		if (ann->GetDisp())
 		{
-			auto ann = std::dynamic_pointer_cast<AnnotData>(it);
-			if (!ann)
-				continue;
-			if (ann->GetDisp())
+			fluo::Point pos;
+			std::wstring wstr;
+			for (int j = 0; j < ann->GetTextNum(); ++j)
 			{
-				fluo::Point pos;
-				std::wstring wstr;
-				for (int j = 0; j < ann->GetTextNum(); ++j)
+				wstr = ann->GetTextText(j);
+				pos = ann->GetTextPos(j);
+				if (!ann->InsideClippingPlanes(pos))
+					continue;
+				pos = ann->GetTextTransformedPos(j);
+				pos = mv.transform(pos);
+				pos = p.transform(pos);
+				if (pos.x() >= -1.0 && pos.x() <= 1.0 &&
+					pos.y() >= -1.0 && pos.y() <= 1.0)
 				{
-					wstr = ann->GetTextText(j);
-					pos = ann->GetTextPos(j);
-					if (!ann->InsideClippingPlanes(pos))
+					if (persp && (pos.z() <= 0.0 || pos.z() >= 1.0))
 						continue;
-					pos = ann->GetTextTransformedPos(j);
-					pos = mv.transform(pos);
-					pos = p.transform(pos);
-					if (pos.x() >= -1.0 && pos.x() <= 1.0 &&
-						pos.y() >= -1.0 && pos.y() <= 1.0)
-					{
-						if (m_persp && (pos.z() <= 0.0 || pos.z() >= 1.0))
-							continue;
-						if (!m_persp && (pos.z() >= 0.0 || pos.z() <= -1.0))
-							continue;
-						px = static_cast<float>(pos.x() * nx / 2.0);
-						py = static_cast<float>(pos.y() * ny / 2.0);
-						m_text_renderer->render_text(
-							wstr, text_color,
-							px * sx, py * sy, sx, sy);
-					}
+					if (!persp && (pos.z() >= 0.0 || pos.z() <= -1.0))
+						continue;
+					px = static_cast<float>(pos.x() * nx / 2.0);
+					py = static_cast<float>(pos.y() * ny / 2.0);
+
+					text_context->text = wstr;
+					text_context->color = text_color;
+					text_context->x = px * sx;
+					text_context->y = py * sy;
+					text_context->sx = sx;
+					text_context->sy = sy;
+					text_renderer->render();
 				}
 			}
 		}

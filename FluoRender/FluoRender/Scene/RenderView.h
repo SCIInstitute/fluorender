@@ -153,12 +153,16 @@ public:
 	std::vector<std::shared_ptr<TreeLayer>>& GetLayerList() { return m_layer_list; }
 	//reload volume list
 	void SetVolumeListDirty(bool bval = true) { m_volume_list_dirty = bval; }
-	bool GetVolumeListDirty() { return m_volume_list_dirty; }
+	bool GetVolumeListDirty() const { return m_volume_list_dirty; }
 	std::vector<std::weak_ptr<VolumeData>>& GetVolumeList() { return m_volume_list; }
 	//reload mesh list
 	void SetMeshListDirty(bool bval = true) { m_mesh_list_dirty = bval; }
-	bool GetMeshListDirty() { return m_mesh_list_dirty; }
+	bool GetMeshListDirty() const { return m_mesh_list_dirty; }
 	std::vector<std::weak_ptr<MeshData>>& GetMeshList() { return m_mesh_list; }
+	//annot list
+	void SetAnnotListDirty(bool bval = true) { m_annot_list_dirty = bval; }
+	bool GetAnnotListDirty() const { return m_annot_list_dirty; }
+	std::vector<std::weak_ptr<AnnotData>>& GetAnnotList() { return m_annot_list; }
 	//current volume
 	std::shared_ptr<VolumeData> GetCurrentVolume() const { return m_cur_vol.lock(); }
 	std::shared_ptr<VolumeData> GetDepthVolume() const
@@ -233,10 +237,14 @@ public:
 
 	//resizing
 	void ResetResizing() { if (m_resizing) m_resizing = false; }
-	//enlarge
+	//enlarge output image
+	void SetEnlarge(bool value);
 	bool GetEnlarge() const { return m_enlarge; }
+	void SetKeepEnlarge(bool value) { m_keep_enlarge = value; }
 	bool GetKeepEnlarge() const { return m_keep_enlarge; }
 	void ResetEnlarge() { if (m_enlarge) m_enlarge = false; }
+	void SetEnlargeScale(double value);
+	double GetEnlargeScale() const { return m_enlarge_scale; }
 	void SetGLSizeEnlarged()
 	{
 		if (m_enlarge)
@@ -354,6 +362,7 @@ public:
 	void SetInitDist(double dist) { m_init_dist = dist; }
 	double GetRadius() const { return m_radius; }
 	void SetRadius(double r) { m_radius = r; }
+	fluo::BBox GetBounds() const { return m_bounds; }
 	void SetCenter();
 	double Get121ScaleFactor() const;
 	void SetScale121();
@@ -550,13 +559,6 @@ public:
 	void ExportTrackGroup(const std::wstring& filename, unsigned int id);
 	void GetTraces(bool update = false) const;
 
-	//enlarge output image
-	void SetKeepEnlarge(bool value) { m_keep_enlarge = value; }
-	void SetEnlarge(bool value);
-	void SetEnlargeScale(double value);
-	bool GetEnlarge() const { return m_enlarge; }
-	double GetEnlargeScale() const { return m_enlarge_scale; }
-
 	//set cell list
 	void SetCellList(flrd::CelpList& list);
 
@@ -684,6 +686,8 @@ private:
 	std::vector<std::weak_ptr<VolumeData>> m_volume_list;
 	bool m_mesh_list_dirty = true;
 	std::vector<std::weak_ptr<MeshData>> m_mesh_list;
+	bool m_annot_list_dirty = true;
+	std::vector<std::weak_ptr<AnnotData>> m_annot_list;
 
 	//render task list for streamed rendering
 	std::vector<std::unique_ptr<flvr::RenderTask>> m_task_list;

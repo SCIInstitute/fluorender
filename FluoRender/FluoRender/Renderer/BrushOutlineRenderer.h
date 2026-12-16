@@ -30,9 +30,14 @@ DEALINGS IN THE SOFTWARE.
 #define BrushOutlineRenderer_h
 
 #include <BaseRenderer.h>
+#include <glm/glm.hpp>
 #include <memory>
 
 class RenderView;
+namespace fluo
+{
+	class Color;
+}
 namespace flrd
 {
 	struct BrushOutlineContext : public RenderContext

@@ -49,13 +49,14 @@ void BoundRenderer::render()
 	shader->bind();
 
 	shader->setLocalParam(0, 1.0, 1.0, 1.0, 1.0);
-	glm::mat4 matrix = m_proj_mat * m_mv_mat;
+	glm::mat4 matrix = view->GetProjection() * view->GetModelView();
 	shader->setLocalParamMatrix(0, glm::value_ptr(matrix));
 
 	auto va_cube =
 		glbin_vertex_array_manager.vertex_array(flvr::VAType::VA_Bound_Cube);
 	assert(va_cube);
-	va_cube->set_param(m_bounds);
+	auto bounds = view->GetBounds();
+	va_cube->set_param(bounds);
 	va_cube->draw();
 
 	shader->unbind();
