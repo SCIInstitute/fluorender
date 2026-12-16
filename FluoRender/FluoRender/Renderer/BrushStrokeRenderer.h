@@ -40,7 +40,7 @@ namespace flrd
 		std::weak_ptr<RenderView> view;
 	};
 
-	class BrushStrokeRenderer : public BaseRenderer
+	class BrushStrokeRenderer : public BaseQuadRenderer
 	{
 	public:
 		BrushStrokeRenderer() {}

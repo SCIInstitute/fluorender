@@ -140,11 +140,3 @@ void GradientBackgroundRenderer::render()
 	//restore
 	shader->unbind();
 }
-
-void GradientBackgroundRenderer::DrawViewQuad()
-{
-	auto quad_va =
-		glbin_vertex_array_manager.vertex_array(flvr::VAType::VA_Norm_Square);
-	assert(quad_va);
-	quad_va->draw();
-}

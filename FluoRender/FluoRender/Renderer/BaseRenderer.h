@@ -48,6 +48,15 @@ namespace flrd
 		virtual void render() = 0;
 		virtual std::string type() const = 0;
 	};
+
+	class BaseQuadRenderer : public BaseRenderer
+	{
+	public:
+		virtual ~BaseQuadRenderer() = default;
+
+	protected:
+		void DrawViewQuad();
+	};
 }
 
 #endif//_BASE_RENDERER_H_

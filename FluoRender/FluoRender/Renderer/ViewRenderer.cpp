@@ -1085,14 +1085,6 @@ float ViewRenderer::GetDistancePerspFlight() const
 	return dist;
 }
 
-void ViewRenderer::DrawViewQuad()
-{
-	auto quad_va =
-		glbin_vertex_array_manager.vertex_array(flvr::VAType::VA_Norm_Square);
-	assert(quad_va);
-	quad_va->draw();
-}
-
 void ViewRenderer::DrawGradBg()
 {
 	auto base_buffer = glbin_framebuffer_manager.current();

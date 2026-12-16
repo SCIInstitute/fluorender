@@ -39,7 +39,7 @@ namespace flrd
 		std::weak_ptr<RenderView> view;
 	};
 
-	class GradientBackgroundRenderer : public BaseRenderer
+	class GradientBackgroundRenderer : public BaseQuadRenderer
 	{
 	public:
 		GradientBackgroundRenderer() {}
@@ -62,9 +62,6 @@ namespace flrd
 
 	private:
 		std::shared_ptr<GradientBackgroundContext> context_;
-
-	private:
-		void DrawViewQuad();
 	};
 }
 #endif//GradientBackgroundRenderer_h

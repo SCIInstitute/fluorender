@@ -50,7 +50,7 @@ namespace flrd
 		bool lgChanged = true;
 		bool resizing = false;
 	};
-	class ViewRenderer : public BaseRenderer
+	class ViewRenderer : public BaseQuadRenderer
 	{
 	public:
 		ViewRenderer() {}
@@ -118,9 +118,6 @@ namespace flrd
 		//get mesh effects and return strength/darkness
 		bool CheckMeshShadowExist(double& val);
 		bool CheckMeshOutlineExist();
-
-		//draw quad for framebuffer texture
-		void DrawViewQuad();
 
 		//data elements
 		void DrawBounds();
