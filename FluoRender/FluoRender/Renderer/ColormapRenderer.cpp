@@ -27,7 +27,17 @@ DEALINGS IN THE SOFTWARE.
 */
 
 #include <ColormapRenderer.h>
+#include <Global.h>
+#include <Tokens.h>
 #include <RenderView.h>
+#include <VolumeData.h>
+#include <ShaderProgram.h>
+#include <FontGlyph.h>
+#include <MovieMaker.h>
+#include <RendererFactory.h>
+#include <TextRenderer.h>
+#include <ImgShader.h>
+#include <VertexArray.h>
 
 using namespace flrd;
 
@@ -37,10 +47,18 @@ void ColormapRenderer::render()
 	if (!view)
 		return;
 
-	auto cur_vd = m_cur_vol.lock();
+	auto cur_vd = view->GetCurrentVolume();
 	if (!cur_vd)
 		return;
 	if (cur_vd->GetMainColorMode() != flvr::ColorMode::Colormap)
+		return;
+
+	auto base = glbin_renderer_factory.getOrCreate(gstTextRenderer);
+	auto text_renderer = std::dynamic_pointer_cast<TextRenderer>(base);
+	if (!text_renderer)
+		return;
+	auto text_context = std::dynamic_pointer_cast<TextRenderContext>(text_renderer->getContext());
+	if (!text_context)
 		return;
 
 	double max_val = 255.0;
@@ -62,8 +80,8 @@ void ColormapRenderer::render()
 		cur_vd->GetColormapInv());
 
 	float offset = 0;
-	if (m_draw_legend)
-		offset = static_cast<float>(glbin_text_tex_manager.get_size() + 3.0);
+	if (view->GetDrawLegend())
+		offset = static_cast<float>(glbin_font_glyph_manager.get_size() + 3.0);
 
 	auto rsize = view->GetRenderSize();
 	int nx = rsize.w();
@@ -75,27 +93,30 @@ void ColormapRenderer::render()
 	float cmx, cmy, cmw, cmh;//pixel pos and size
 	cmw = 40;
 	float txx, txy;//pixel pos of text
+	bool enlarge = view->GetEnlarge();
+	double enlarge_scale = view->GetEnlargeScale();
 
 	std::wstring wstr;
 	std::vector<float> vertex;
 	vertex.reserve(98);
 	//draw colormap
-	if (m_draw_frame)
+	if (view->GetDrawCropFrame())
 	{
 		float framex = static_cast<float>(glbin_moviemaker.GetCropX());
 		float framey = static_cast<float>(glbin_moviemaker.GetCropY());
 		float framew = static_cast<float>(glbin_moviemaker.GetCropW());
 		float frameh = static_cast<float>(glbin_moviemaker.GetCropH());
-		if (m_enlarge)
+		if (enlarge)
 		{
-			framew *= static_cast<float>(m_enlarge_scale);
-			frameh *= static_cast<float>(m_enlarge_scale);
-			framex *= static_cast<float>(m_enlarge_scale);
-			framey *= static_cast<float>(m_enlarge_scale);
+			framew *= static_cast<float>(enlarge_scale);
+			frameh *= static_cast<float>(enlarge_scale);
+			framex *= static_cast<float>(enlarge_scale);
+			framey *= static_cast<float>(enlarge_scale);
 		}
 		wstr = std::to_wstring(88);
+		text_context->text = wstr;
 		float textlen =
-			m_text_renderer->render_text_length(wstr);
+			text_renderer->predict_length();
 
 		switch (glbin_moviemaker.GetScalebarPos())
 		{
@@ -126,9 +147,9 @@ void ColormapRenderer::render()
 		txy = cmy;
 	}
 
-	if (m_colormap_disp > 1)
+	if (view->GetColormapDisp() > 1)
 	{
-		fluo::Color text_color = GetTextColor();
+		fluo::Color text_color = view->GetTextColor();
 		double minv, maxv;
 		cur_vd->GetColormapRange(minv, maxv);
 		int pres = (maxv - minv) < 10 ? 3 : 0;
@@ -140,47 +161,56 @@ void ColormapRenderer::render()
 			return oss.str();
 			};
 
+		text_context->sx = sx;
+		text_context->sy = sy;
+		text_context->color = text_color;
+
 		px = static_cast<float>(txx - nx / 2.0);
 		//value 1
 		py = static_cast<float>(txy - ny / 2.0);
 		wstr = to_wstring(minv, pres);
-		m_text_renderer->render_text(
-			wstr, text_color,
-			px * sx, py * sy, sx, sy);
+		text_context->text = wstr;
+		text_context->x = px * sx;
+		text_context->y = py * sy;
+		text_renderer->render();
 		//value 2
 		py = static_cast<float>(txy + cmh * m_value_2 - ny / 2.0);
 		wstr = to_wstring(m_value_2 * (maxv - minv) + minv, pres);
-		m_text_renderer->render_text(
-			wstr, text_color,
-			px * sx, py * sy, sx, sy);
+		text_context->text = wstr;
+		text_context->x = px * sx;
+		text_context->y = py * sy;
+		text_renderer->render();
 		//value 4
 		py = static_cast<float>(txy + cmh * m_value_4 - ny / 2.0);
 		wstr = to_wstring(m_value_4 * (maxv - minv) + minv, pres);
-		m_text_renderer->render_text(
-			wstr, text_color,
-			px * sx, py * sy, sx, sy);
+		text_context->text = wstr;
+		text_context->x = px * sx;
+		text_context->y = py * sy;
+		text_renderer->render();
 		//value 6
 		py = static_cast<float>(txy + cmh * m_value_6 - ny / 2.0);
 		wstr = to_wstring(m_value_6 * (maxv - minv) + minv, pres);
-		m_text_renderer->render_text(
-			wstr, text_color,
-			px * sx, py * sy, sx, sy);
+		text_context->text = wstr;
+		text_context->x = px * sx;
+		text_context->y = py * sy;
+		text_renderer->render();
 		//value 7
 		py = static_cast<float>(txy + cmh - ny / 2.0);
 		wstr = to_wstring(maxv, pres);
-		m_text_renderer->render_text(
-			wstr, text_color,
-			px * sx, py * sy, sx, sy);
+		text_context->text = wstr;
+		text_context->x = px * sx;
+		text_context->y = py * sy;
+		text_renderer->render();
 	}
 
 	px = cmx / nx;
 	py = cmy / ny;
 	pw = cmw / nx;
 	ph = cmh / ny;
-	if (m_enlarge)
+	if (enlarge)
 	{
-		pw *= static_cast<float>(m_enlarge_scale);
-		ph *= static_cast<float>(m_enlarge_scale);
+		pw *= static_cast<float>(enlarge_scale);
+		ph *= static_cast<float>(enlarge_scale);
 	}
 	vertex.push_back(static_cast<float>(px));				vertex.push_back(static_cast<float>(py));					vertex.push_back(0.0f);
 	vertex.push_back(static_cast<float>(m_color_1.r()));	vertex.push_back(static_cast<float>(m_color_1.g()));		vertex.push_back(static_cast<float>(m_color_1.b())); vertex.push_back(enable_alpha ? 0.0f : 1.0f);
@@ -227,3 +257,209 @@ void ColormapRenderer::render()
 
 	shader->unbind();
 }
+
+void ColormapRenderer::SetColormapColors(int colormap, const fluo::Color& c1, const fluo::Color& c2, double inv)
+{
+	switch (colormap)
+	{
+	case 0://rainbow
+		if (inv > 0.0)
+		{
+			m_color_1 = fluo::Color(0.0, 0.0, 1.0);
+			m_color_2 = fluo::Color(0.0, 0.0, 1.0);
+			m_color_3 = fluo::Color(0.0, 1.0, 1.0);
+			m_color_4 = fluo::Color(0.0, 1.0, 0.0);
+			m_color_5 = fluo::Color(1.0, 1.0, 0.0);
+			m_color_6 = fluo::Color(1.0, 0.0, 0.0);
+			m_color_7 = fluo::Color(1.0, 0.0, 0.0);
+		}
+		else
+		{
+			m_color_1 = fluo::Color(1.0, 0.0, 0.0);
+			m_color_2 = fluo::Color(1.0, 0.0, 0.0);
+			m_color_3 = fluo::Color(1.0, 1.0, 0.0);
+			m_color_4 = fluo::Color(0.0, 1.0, 0.0);
+			m_color_5 = fluo::Color(0.0, 1.0, 1.0);
+			m_color_6 = fluo::Color(0.0, 0.0, 1.0);
+			m_color_7 = fluo::Color(0.0, 0.0, 1.0);
+		}
+		break;
+	case 1://primary secondary
+		if (inv > 0.0)
+		{
+			m_color_1 = c2;
+			m_color_2 = c2;
+			m_color_3 = c2 * 0.75 + c1 * 0.25;
+			m_color_4 = (c1 + c2) * 0.5;
+			m_color_5 = c1 * 0.75 + c2 * 0.25;
+			m_color_6 = c1;
+			m_color_7 = c1;
+		}
+		else
+		{
+			m_color_1 = c1;
+			m_color_2 = c1;
+			m_color_3 = c1 * 0.75 + c2 * 0.25;
+			m_color_4 = (c1 + c2) * 0.5;
+			m_color_5 = c2 * 0.75 + c1 * 0.25;
+			m_color_6 = c2;
+			m_color_7 = c2;
+		}
+		break;
+	case 2://hot
+		if (inv > 0.0)
+		{
+			m_color_1 = fluo::Color(0.0, 0.0, 0.0);
+			m_color_2 = fluo::Color(0.0, 0.0, 0.0);
+			m_color_3 = fluo::Color(0.5, 0.0, 0.0);
+			m_color_4 = fluo::Color(1.0, 0.0, 0.0);
+			m_color_5 = fluo::Color(1.0, 1.0, 0.0);
+			m_color_6 = fluo::Color(1.0, 1.0, 1.0);
+			m_color_7 = fluo::Color(1.0, 1.0, 1.0);
+		}
+		else
+		{
+			m_color_1 = fluo::Color(1.0, 1.0, 1.0);
+			m_color_2 = fluo::Color(1.0, 1.0, 1.0);
+			m_color_3 = fluo::Color(1.0, 1.0, 0.0);
+			m_color_4 = fluo::Color(1.0, 0.0, 0.0);
+			m_color_5 = fluo::Color(0.5, 0.0, 0.0);
+			m_color_6 = fluo::Color(0.0, 0.0, 0.0);
+			m_color_7 = fluo::Color(0.0, 0.0, 0.0);
+		}
+		break;
+	case 3://cool
+		if (inv > 0.0)
+		{
+			m_color_1 = fluo::Color(0.0, 1.0, 1.0);
+			m_color_2 = fluo::Color(0.0, 1.0, 1.0);
+			m_color_3 = fluo::Color(0.25, 0.75, 1.0);
+			m_color_4 = fluo::Color(0.5, 0.5, 1.0);
+			m_color_5 = fluo::Color(0.75, 0.25, 1.0);
+			m_color_6 = fluo::Color(1.0, 0.0, 1.0);
+			m_color_7 = fluo::Color(1.0, 0.0, 1.0);
+		}
+		else
+		{
+			m_color_1 = fluo::Color(1.0, 0.0, 1.0);
+			m_color_2 = fluo::Color(1.0, 0.0, 1.0);
+			m_color_3 = fluo::Color(0.75, 0.25, 1.0);
+			m_color_4 = fluo::Color(0.5, 0.5, 1.0);
+			m_color_5 = fluo::Color(0.25, 0.75, 1.0);
+			m_color_6 = fluo::Color(0.0, 1.0, 1.0);
+			m_color_7 = fluo::Color(0.0, 1.0, 1.0);
+		}
+		break;
+	case 4://diverging
+		if (inv > 0.0)
+		{
+			m_color_1 = fluo::Color(0.25, 0.3, 0.75);
+			m_color_2 = fluo::Color(0.25, 0.3, 0.75);
+			m_color_3 = fluo::Color(0.475, 0.5, 0.725);
+			m_color_4 = fluo::Color(0.7, 0.7, 0.7);
+			m_color_5 = fluo::Color(0.7, 0.35, 0.425);
+			m_color_6 = fluo::Color(0.7, 0.0, 0.15);
+			m_color_7 = fluo::Color(0.7, 0.0, 0.15);
+		}
+		else
+		{
+			m_color_1 = fluo::Color(0.7, 0.0, 0.15);
+			m_color_2 = fluo::Color(0.7, 0.0, 0.15);
+			m_color_3 = fluo::Color(0.7, 0.35, 0.425);
+			m_color_4 = fluo::Color(0.7, 0.7, 0.7);
+			m_color_5 = fluo::Color(0.475, 0.5, 0.725);
+			m_color_6 = fluo::Color(0.25, 0.3, 0.75);
+			m_color_7 = fluo::Color(0.25, 0.3, 0.75);
+		}
+		break;
+	case 5://monochrome
+		if (inv > 0.0)
+		{
+			m_color_1 = fluo::Color(0.0, 0.0, 0.0);
+			m_color_2 = fluo::Color(0.0, 0.0, 0.0);
+			m_color_3 = fluo::Color(0.25, 0.25, 0.25);
+			m_color_4 = fluo::Color(0.5, 0.5, 0.5);
+			m_color_5 = fluo::Color(0.75, 0.75, 0.75);
+			m_color_6 = fluo::Color(1.0, 1.0, 1.0);
+			m_color_7 = fluo::Color(1.0, 1.0, 1.0);
+		}
+		else
+		{
+			m_color_1 = fluo::Color(1.0, 1.0, 1.0);
+			m_color_2 = fluo::Color(1.0, 1.0, 1.0);
+			m_color_3 = fluo::Color(0.75, 0.75, 0.75);
+			m_color_4 = fluo::Color(0.5, 0.5, 0.5);
+			m_color_5 = fluo::Color(0.25, 0.25, 0.25);
+			m_color_6 = fluo::Color(0.0, 0.0, 0.0);
+			m_color_7 = fluo::Color(0.0, 0.0, 0.0);
+		}
+		break;
+	case 6://high-key
+		if (inv > 0.0)
+		{
+			m_color_1 = fluo::Color(1.0, 1.0, 1.0);
+			m_color_2 = fluo::Color(1.0, 1.0, 1.0);
+			m_color_3 = c1 * 0.25 + fluo::Color(1.0, 1.0, 1.0) * 0.75;
+			m_color_4 = (c1 + fluo::Color(1.0, 1.0, 1.0)) * 0.5;
+			m_color_5 = c1 * 0.75 + fluo::Color(1.0, 1.0, 1.0) * 0.25;
+			m_color_6 = c1;
+			m_color_7 = c1;
+		}
+		else
+		{
+			m_color_1 = c1;
+			m_color_2 = c1;
+			m_color_3 = c1 * 0.75 + fluo::Color(1.0, 1.0, 1.0) * 0.25;
+			m_color_4 = (c1 + fluo::Color(1.0, 1.0, 1.0)) * 0.5;
+			m_color_5 = c1 * 0.25 + fluo::Color(1.0, 1.0, 1.0) * 0.75;
+			m_color_6 = fluo::Color(1.0, 1.0, 1.0);
+			m_color_7 = fluo::Color(1.0, 1.0, 1.0);
+		}
+		break;
+	case 7://low-key
+		if (inv > 0.0)
+		{
+			m_color_1 = c1;
+			m_color_2 = c1;
+			m_color_3 = c1 * (0.025 + 0.75);
+			m_color_4 = c1 * 0.55;
+			m_color_5 = c1 * (0.075 + 0.25);
+			m_color_6 = c1 * 0.1;
+			m_color_7 = c1 * 0.1;
+		}
+		else
+		{
+			m_color_1 = c1 * 0.1;
+			m_color_2 = c1 * 0.1;
+			m_color_3 = c1 * (0.075 + 0.25);
+			m_color_4 = c1 * 0.55;
+			m_color_5 = c1 * (0.025 + 0.75);
+			m_color_6 = c1;
+			m_color_7 = c1;
+		}
+		break;
+	case 8://high transparency
+		if (inv > 0.0)
+		{
+			m_color_1 = fluo::Color(0.0, 0.0, 0.0);
+			m_color_2 = fluo::Color(0.0, 0.0, 0.0);
+			m_color_3 = c1 * 0.25 + fluo::Color(0.0, 0.0, 0.0) * 0.75;
+			m_color_4 = c1 * 0.5 + fluo::Color(0.0, 0.0, 0.0) * 0.5;
+			m_color_5 = c1 * 0.75 + fluo::Color(0.0, 0.0, 0.0) * 0.25;
+			m_color_6 = c1;
+			m_color_7 = c1;
+		}
+		else
+		{
+			m_color_1 = c1;
+			m_color_2 = c1;
+			m_color_3 = c1 * 0.75 + fluo::Color(0.0, 0.0, 0.0) * 0.25;
+			m_color_4 = c1 * 0.5 + fluo::Color(0.0, 0.0, 0.0) * 0.5;
+			m_color_5 = c1 * 0.25 + fluo::Color(0.0, 0.0, 0.0) * 0.75;
+			m_color_6 = fluo::Color(0.0, 0.0, 0.0);
+			m_color_7 = fluo::Color(0.0, 0.0, 0.0);
+		}
+		break;
+	}
+}
+

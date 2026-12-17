@@ -33,7 +33,6 @@ DEALINGS IN THE SOFTWARE.
 #include <Color.h>
 #include <ShaderProgram.h>
 #include <ImgShader.h>
-#include <VertexArray.h>
 
 using namespace flrd;
 

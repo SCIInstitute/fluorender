@@ -112,7 +112,7 @@ namespace flrd
 		double m_fog_end;
 		fluo::Color m_fog_color;
 		//vertex buffer
-		std::weak_ptr<VertexArray> va_model_;
+		std::weak_ptr<flvr::VertexArray> va_model_;
 
 	private:
 		//draw
@@ -129,8 +129,8 @@ namespace flrd
 			return data_;
 		}
 
-		std::shared_ptr<VertexArray> GetOrCreateVertexArray(bool, bool);
-		std::shared_ptr<VertexArray> GetVertexArray()
+		std::shared_ptr<flvr::VertexArray> GetOrCreateVertexArray(bool, bool);
+		std::shared_ptr<flvr::VertexArray> GetVertexArray()
 		{
 			return va_model_.lock();
 		}

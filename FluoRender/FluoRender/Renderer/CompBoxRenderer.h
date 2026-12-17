@@ -31,7 +31,15 @@ DEALINGS IN THE SOFTWARE.
 
 #include <BaseRenderer.h>
 #include <memory>
+#include <vector>
 
+class RenderView;
+namespace fluo
+{
+	class BBox;
+	class Point;
+	class Transform;
+}
 namespace flrd
 {
 	struct CompBoxContext : public RenderContext
@@ -64,6 +72,6 @@ namespace flrd
 			fluo::Point& p1, fluo::Point& p2, fluo::Point& p3, fluo::Point& p4,
 			fluo::Transform& mv, fluo::Transform& p) const;
 		unsigned int GenerateCellVerts(std::vector<float>& verts);
-	}
+	};
 }
 #endif//CompBoxRenderer_h

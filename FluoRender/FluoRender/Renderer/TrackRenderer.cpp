@@ -32,8 +32,12 @@ DEALINGS IN THE SOFTWARE.
 #include <RenderView.h>
 #include <ShaderProgram.h>
 #include <ImgShader.h>
-#include <Color.h>
 #include <VertexArray.h>
+#include <VolumeData.h>
+#include <TrackGroup.h>
+#include <MainSettings.h>
+#include <glm/glm.hpp>
+#include <glm/gtc/matrix_transform.hpp>
 
 using namespace flrd;
 
@@ -43,18 +47,21 @@ void TrackRenderer::render()
 	if (!view)
 		return;
 
-	auto cur_vd = m_cur_vol.lock();
+	auto cur_vd = view->GetCurrentVolume();
 	if (!cur_vd)
 		return;
-	if (!m_track_group)
+	TrackGroup* track_group = view->GetTrackGroup();
+	if (!track_group)
 		return;
 
 	double width = glbin_settings.m_line_width;
 
 	auto spc = cur_vd->GetSpacing();
-	glm::mat4 matrix = glm::scale(m_mv_mat,
+	glm::mat4 mv_mat = view->GetModelView();
+	glm::mat4 matrix = glm::scale(mv_mat,
 		glm::vec3(spc.x(), spc.y(), spc.z()));
-	matrix = m_proj_mat * matrix;
+	glm::mat4 proj_mat = view->GetProjection();
+	matrix = proj_mat * matrix;
 
 	auto shader =
 		glbin_shader_manager.shader(gstImgShader,
@@ -62,15 +69,16 @@ void TrackRenderer::render()
 	assert(shader);
 	shader->bind();
 
+	auto size = view->GetSize();
 	shader->setLocalParamMatrix(0, glm::value_ptr(matrix));
-	shader->setLocalParam(0, m_size.w(), m_size.h(), width, 0.0);
+	shader->setLocalParam(0, size.w(), size.h(), width, 0.0);
 
 	auto va_traces = glbin_vertex_array_manager.vertex_array(flvr::VAType::VA_Traces);
 	assert(va_traces);
 	if (va_traces->get_dirty())
 	{
 		std::vector<float> verts;
-		unsigned int num = m_track_group->Draw(verts, cur_vd->GetShuffle());
+		unsigned int num = track_group->Draw(verts, cur_vd->GetShuffle());
 		if (num)
 		{
 			va_traces->buffer_data(flvr::VABufferType::VABuf_Coord,

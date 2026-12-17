@@ -29,6 +29,8 @@ DEALINGS IN THE SOFTWARE.
 #ifndef FontGlyph_h
 #define FontGlyph_h
 
+#include <map>
+
 // Forward declarations for FreeType2 types
 struct FT_FaceRec_;
 typedef struct FT_FaceRec_* FT_Face;

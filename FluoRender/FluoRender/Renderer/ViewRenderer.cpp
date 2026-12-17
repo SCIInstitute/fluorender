@@ -748,7 +748,7 @@ void ViewRenderer::DrawPeelBuffers()
 	if (!view)
 		return;
 
-	FogGuard(*view);
+	FogGuard fg(*view);
 	view->CalcFogRange();
 	view->SetFog(false);
 
@@ -1057,7 +1057,7 @@ void ViewRenderer::HandleCamera(bool vr)
 void ViewRenderer::GetCameraSettingsOrthoFligt(glm::vec3& eye, glm::vec3& center, float& dist) const
 {
 	auto view = view_.lock();
-	dist = view->ComputeCenterEyeDist();
+	dist = static_cast<float>(view->ComputeCenterEyeDist());
 	fluo::Vector cam_trans = view->GetCameraTranslation();
 	glm::vec3 dir(cam_trans.x(), cam_trans.y(), cam_trans.z());
 	dir = glm::normalize(dir);
@@ -1082,7 +1082,7 @@ float ViewRenderer::GetDistancePerspFlight() const
 	glbin_volume_point.SetVolumeData(cur_vd);
 	double dist = glbin_volume_point.GetPointVolume(nx / 2.0, ny / 2.0,
 		mode, false, 0.01, p, ip);
-	return dist;
+	return static_cast<float>(dist);
 }
 
 void ViewRenderer::DrawGradBg()

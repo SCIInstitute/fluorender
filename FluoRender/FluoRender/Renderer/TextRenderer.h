@@ -30,14 +30,10 @@ DEALINGS IN THE SOFTWARE.
 #define _TEXTRENDERER_H_
 
 #include <BaseRenderer.h>
+#include <Color.h>
 #include <string>
 #include <map>
 #include <memory>
-
-namespace fluo
-{
-	class Color;
-}
 
 namespace flrd
 {

@@ -1618,6 +1618,7 @@ target_link_libraries(PYTHON_LIB PRIVATE
 
 # Renderer
 target_include_directories(RENDERER_LIB PRIVATE
+  ${Boost_INCLUDE_DIR}
   ${FREETYPE_INCLUDE_DIRS}
   ${GLM_INCLUDE_DIR}
 )

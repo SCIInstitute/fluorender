@@ -28,9 +28,16 @@ DEALINGS IN THE SOFTWARE.
 
 #include <BrushOutlineRenderer.h>
 #include <Global.h>
+#include <Tokens.h>
 #include <VolumeSelector.h>
 #include <RenderView.h>
 #include <Color.h>
+#include <Framebuffer.h>
+#include <RendererFactory.h>
+#include <TextRenderer.h>
+#include <ShaderProgram.h>
+#include <ImgShader.h>
+#include <VertexArray.h>
 
 using namespace flrd;
 
@@ -46,6 +53,8 @@ void BrushOutlineRenderer::render()
 	int ny = rsize.h();
 	float sx = static_cast<float>(2.0 / nx);
 	float sy = static_cast<float>(2.0 / ny);
+	int mx = view->GetMouseX();
+	int my = view->GetMouseY();
 
 	//draw the circles
 	//set up the matrices
@@ -53,16 +62,23 @@ void BrushOutlineRenderer::render()
 	double cx, cy;
 	if (glbin_vol_selector.GetBrushSizeData())
 	{
-		proj_mat = glm::ortho(float(m_ortho_left), float(m_ortho_right),
-			float(m_ortho_top), float(m_ortho_bottom));
-		cx = m_ortho_left + old_mouse_X * (m_ortho_right - m_ortho_left) / nx;
-		cy = m_ortho_bottom + old_mouse_Y * (m_ortho_top - m_ortho_bottom) / ny;
+		double l = view->GetOrthoLeft();
+		double r = view->GetOrthoRight();
+		double t = view->GetOrthoTop();
+		double b = view->GetOrthoBottom();
+		proj_mat = glm::ortho(
+			float(l),
+			float(r),
+			float(t),
+			float(b));
+		cx = l + mx * (r - l) / nx;
+		cy = b + my * (t - b) / ny;
 	}
 	else
 	{
 		proj_mat = glm::ortho(float(0), float(nx), float(0), float(ny));
-		cx = old_mouse_X;
-		cy = ny - old_mouse_Y;
+		cx = mx;
+		cy = ny - my;
 	}
 
 	//attributes
@@ -74,7 +90,7 @@ void BrushOutlineRenderer::render()
 
 	flrd::SelectMode sel_mode = glbin_vol_selector.GetSelectMode();
 
-	fluo::Color text_color = GetTextColor();
+	fluo::Color text_color = view->GetTextColor();
 
 	double br1 = glbin_vol_selector.GetBrushSize1();
 	double br2 = glbin_vol_selector.GetBrushSize2();
@@ -100,8 +116,17 @@ void BrushOutlineRenderer::render()
 	}
 	DrawBrushCircles(cx, cy, br1, br2, text_color, proj_mat);
 
-	float cx2 = static_cast<float>(old_mouse_X);
-	float cy2 = static_cast<float>(ny - old_mouse_Y);
+	//draw text
+	auto base = glbin_renderer_factory.getOrCreate(gstTextRenderer);
+	auto text_renderer = std::dynamic_pointer_cast<TextRenderer>(base);
+	if (!text_renderer)
+		return;
+	auto text_context = std::dynamic_pointer_cast<TextRenderContext>(text_renderer->getContext());
+	if (!text_context)
+		return;
+
+	float cx2 = static_cast<float>(mx);
+	float cy2 = static_cast<float>(ny - my);
 	float px, py;
 	px = static_cast<float>(cx2 - 7 - nx / 2.0);
 	py = static_cast<float>(cy2 - 3 - ny / 2.0);
@@ -123,7 +148,13 @@ void BrushOutlineRenderer::render()
 		wstr = L"*";
 		break;
 	}
-	m_text_renderer->render_text(wstr, text_color, px * sx, py * sy, sx, sy);
+	text_context->text = wstr;
+	text_context->color = text_color;
+	text_context->x = px * sx;
+	text_context->y = py * sy;
+	text_context->sx = sx;
+	text_context->sy = sy;
+	text_renderer->render();
 }
 
 void BrushOutlineRenderer::DrawBrushCircles(double cx, double cy,

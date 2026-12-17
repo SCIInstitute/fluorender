@@ -182,6 +182,7 @@ public:
 	bool GetUpdateLoopStarted() const { return m_update_loop_started; }
 	void SetUpdateLoopRunning(bool bval = true) { m_update_loop_running = bval; }
 	bool GetUpdateLoopRunning() const { return m_update_loop_running; }
+	int GetFinishedBrickNum() const { return 0; }
 
 	//openxr
 	bool GetUseOpenXr() const { return m_use_openxr; }
@@ -272,6 +273,18 @@ public:
 	void SetDpiFactor(double factor) { m_dpi_factor = factor; }
 	double GetDpiFactor() const { return m_dpi_factor; }
 	std::string GetOGLVersion() const;
+
+	//mouse position
+	int GetMouseX() const { return old_mouse_X; }
+	int GetMouseY() const { return old_mouse_Y; }
+	int GetPreviousMouseX() const { return prv_mouse_X; }
+	int GetPreviousMouseY() const { return prv_mouse_Y; }
+	int GetMouseClientX() { return m_mouse_x; }
+	int GetMouseClientY() { return m_mouse_y; }
+
+	//clear paint
+	void SetClearPaint(bool bval) { m_clear_paint = bval; }
+	bool GetClearPaint() const { return m_clear_paint; }
 
 	//recalculate view according to object bounds
 	void InitView(unsigned int type = INIT_BOUNDS);
@@ -548,19 +561,16 @@ public:
 	void SetCurRuler(const std::shared_ptr<flrd::Ruler>& ruler);
 	std::shared_ptr<flrd::Ruler> GetCurRuler() const;
 
-	//traces
 	//track map file
 	int GetTrackFileExist(bool save);//0:no trace group; 1:trace groups exists not saved; 2:saved
 	std::optional<std::reference_wrapper<TrackGroup>> GetTrackGroup() const;
 	std::wstring GetTrackGroupFile() const;
 	void CreateTrackGroup();
+	TrackGroup* GetTrackGroup() { return m_track_group.get(); }
 	int LoadTrackGroup(const std::wstring& filename);
 	int SaveTrackGroup(const std::wstring& filename);
 	void ExportTrackGroup(const std::wstring& filename, unsigned int id);
 	void GetTraces(bool update = false) const;
-
-	//set cell list
-	void SetCellList(flrd::CelpList& list);
 
 	void RotateClips();
 
@@ -712,8 +722,6 @@ private:
 	std::unique_ptr<TrackGroup> m_track_group;
 	//multivolume
 	std::unique_ptr<flvr::MultiVolumeRenderer> m_mvr;
-	//highlighted comps
-	std::unique_ptr<flrd::CelpList> m_cell_list;
 	//initializaion
 	bool m_initialized;
 	bool m_init_view;
@@ -793,10 +801,6 @@ private:
 	fluo::BBox m_bounds;
 	double m_radius;
 
-	//mouse position
-	long old_mouse_X, old_mouse_Y;
-	long prv_mouse_X, prv_mouse_Y;
-
 	//draw controls
 	bool m_draw_all;
 
@@ -823,22 +827,6 @@ private:
 	fluo::Color m_brightness;
 	fluo::Color m_hdr;
 	bool m_sync[3];//for rgb
-
-	//volume color map
-	//double m_value_1;
-	fluo::Color m_color_1;
-	double m_value_2;
-	fluo::Color m_color_2;
-	double m_value_3;
-	fluo::Color m_color_3;
-	double m_value_4;
-	fluo::Color m_color_4;
-	double m_value_5;
-	fluo::Color m_color_5;
-	double m_value_6;
-	fluo::Color m_color_6;
-	//double m_value_7;
-	fluo::Color m_color_7;
 
 	//for selection
 	bool m_pick = false;
@@ -898,6 +886,10 @@ private:
 	bool m_use_openxr;
 	int m_vr_eye_idx;//0: left; 1: right
 
+	//mouse position
+	int old_mouse_X, old_mouse_Y;
+	int prv_mouse_X, prv_mouse_Y;
+
 	//mouse position (client)
 	int m_mouse_x;
 	int m_mouse_y;
@@ -924,16 +916,6 @@ private:
 	void DrawOverlayScatteringVolume(const std::vector<std::weak_ptr<VolumeData>>& list);
 	void DrawOverlayShadowVolume(const std::vector<std::weak_ptr<VolumeData>>& list);
 	void DrawOverlayOutlineVolume(const std::vector<std::weak_ptr<VolumeData>>& list);
-
-	//draw highlighted comps
-	//clipping planes
-
-	//interactive tools
-
-	//other hud elements
-	void SetColormapColors(int colormap, const fluo::Color &c1, const fluo::Color& c2, double inv);
-
-	//info and frame not saved by capture
 
 	//depth
 	double CalcZ(double z);

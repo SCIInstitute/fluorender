@@ -62,3 +62,5 @@ namespace flrd
 		std::shared_ptr<ScaleBarContext> context_;
 	};
 }
+
+#endif//ScaleBarRenderer_h

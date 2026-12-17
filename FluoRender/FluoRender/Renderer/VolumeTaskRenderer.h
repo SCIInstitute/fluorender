@@ -32,6 +32,7 @@ DEALINGS IN THE SOFTWARE.
 #include <BaseRenderer.h>
 #include <memory>
 
+class RenderView;
 namespace flrd
 {
 	struct VolumeTaskContext : public RenderContext
@@ -58,6 +59,6 @@ namespace flrd
 
 	private:
 		std::shared_ptr<VolumeTaskContext> context_;
-	}
+	};
 }
 #endif//VolumeTaskRenderer_h

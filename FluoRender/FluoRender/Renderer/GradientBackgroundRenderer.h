@@ -32,6 +32,7 @@ DEALINGS IN THE SOFTWARE.
 #include <BaseRenderer.h>
 #include <memory>
 
+class RenderView;
 namespace flrd
 {
 	struct GradientBackgroundContext : public RenderContext

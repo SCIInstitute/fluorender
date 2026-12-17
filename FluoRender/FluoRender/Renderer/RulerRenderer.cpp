@@ -50,7 +50,7 @@ using namespace flrd;
 
 void RulerRenderer::render()
 {
-	auto view = settings_->view.lock();
+	auto view = context_->view.lock();
 	if (!view)
 		return;
 	if (m_ruler_list.IsEmpty())
@@ -74,7 +74,7 @@ void RulerRenderer::render()
 	unsigned int num = 0;
 		
 	//draw unselected first
-	dval = settings_->line_size;
+	dval = context_->line_size;
 	shader->setLocalParam(0, nx, ny, dval, 0.0);
 	num = DrawVerts(verts, 2);
 	if (num)
@@ -86,7 +86,7 @@ void RulerRenderer::render()
 		va_rulers->draw();
 	}
 	//draw selected next
-	dval = settings_->sel_line_size;
+	dval = context_->sel_line_size;
 	shader->setLocalParam(0, nx, ny, dval, 0.0);
 	num = DrawVerts(verts, 1);
 	if (num)
@@ -105,7 +105,7 @@ void RulerRenderer::render()
 
 unsigned int RulerRenderer::DrawVerts(std::vector<float> &verts, int sel_mode)
 {
-	auto view = settings_->view.lock();
+	auto view = context_->view.lock();
 	if (!view)
 		return 0;
 
@@ -498,7 +498,7 @@ void RulerRenderer::DrawArc(fluo::Point & ppc, fluo::Point& pp0, fluo::Point& pp
 	fluo::Color &c, fluo::Transform& mv, fluo::Transform& p,
 	std::vector<float> &verts, unsigned int& num)
 {
-	auto view = settings_->view.lock();
+	auto view = context_->view.lock();
 	if (!view)
 		return;
 
@@ -557,7 +557,7 @@ void RulerRenderer::DrawArc(fluo::Point & ppc, fluo::Point& pp0, fluo::Point& pp
 
 void RulerRenderer::DrawTextAt(int nx, int ny)
 {
-	auto view = settings_->view.lock();
+	auto view = context_->view.lock();
 	size_t tseq_cur_num;
 	if (view->GetFrameNumType() == 1)
 		tseq_cur_num = view->GetParamCurrentFrame();

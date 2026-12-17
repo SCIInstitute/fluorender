@@ -36,7 +36,6 @@ DEALINGS IN THE SOFTWARE.
 #include <ImgShader.h>
 #include <VertexArray.h>
 #include <ImageTexture.h>
-#include <Color.h>
 #include <compatibility.h>
 
 using namespace flrd;

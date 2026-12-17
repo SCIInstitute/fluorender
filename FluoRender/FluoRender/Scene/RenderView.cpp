@@ -217,19 +217,6 @@ RenderView::RenderView() :
 	m_brightness(fluo::Color(1.135, 1.135, 1.135)),
 	m_hdr(0.0, 0.0, 0.0),
 	m_sync(),
-	//volume color map
-	m_color_1(fluo::Color(0.0, 0.0, 1.0)),
-	m_value_2(0.0),
-	m_color_2(fluo::Color(0.0, 0.0, 1.0)),
-	m_value_3(0.25),
-	m_color_3(fluo::Color(0.0, 1.0, 1.0)),
-	m_value_4(0.5),
-	m_color_4(fluo::Color(0.0, 1.0, 0.0)),
-	m_value_5(0.75),
-	m_color_5(fluo::Color(1.0, 1.0, 0.0)),
-	m_value_6(1.0),
-	m_color_6(fluo::Color(1.0, 0.0, 0.0)),
-	m_color_7(fluo::Color(1.0, 0.0, 0.0)),
 	//nodraw count
 	m_nodraw_count(0),
 	//pin rotation center
@@ -401,19 +388,6 @@ RenderView::RenderView(RenderView& copy):
 	m_brightness(copy.m_brightness),
 	m_hdr(copy.m_hdr),
 	m_sync(copy.m_sync),
-	//volume color map
-	m_color_1(fluo::Color(0.0, 0.0, 1.0)),
-	m_value_2(0.0),
-	m_color_2(fluo::Color(0.0, 0.0, 1.0)),
-	m_value_3(0.25),
-	m_color_3(fluo::Color(0.0, 1.0, 1.0)),
-	m_value_4(0.5),
-	m_color_4(fluo::Color(0.0, 1.0, 0.0)),
-	m_value_5(0.75),
-	m_color_5(fluo::Color(1.0, 1.0, 0.0)),
-	m_value_6(1.0),
-	m_color_6(fluo::Color(1.0, 0.0, 0.0)),
-	m_color_7(fluo::Color(1.0, 0.0, 0.0)),
 	//nodraw count
 	m_nodraw_count(0),
 	//pin rotation center
@@ -3792,12 +3766,6 @@ void RenderView::SetEnlargeScale(double value)
 		m_gl_size = m_size;
 }
 
-//set cell list
-void RenderView::SetCellList(flrd::CelpList& list)
-{
-	*m_cell_list = list;
-}
-
 glm::mat4 RenderView::ComputeObjectMat() const
 {
 	glm::mat4 obj_mat = m_mv_mat;
@@ -5244,211 +5212,6 @@ void RenderView::DrawOverlayOutlineVolume(const std::vector<std::weak_ptr<Volume
 
 		img_shader->unbind();
 		fx_mip_buffer->unbind_texture(flvr::AttachmentPoint::Color(0));
-	}
-}
-
-void RenderView::SetColormapColors(int colormap, const fluo::Color &c1, const fluo::Color& c2, double inv)
-{
-	switch (colormap)
-	{
-	case 0://rainbow
-		if (inv > 0.0)
-		{
-			m_color_1 = fluo::Color(0.0, 0.0, 1.0);
-			m_color_2 = fluo::Color(0.0, 0.0, 1.0);
-			m_color_3 = fluo::Color(0.0, 1.0, 1.0);
-			m_color_4 = fluo::Color(0.0, 1.0, 0.0);
-			m_color_5 = fluo::Color(1.0, 1.0, 0.0);
-			m_color_6 = fluo::Color(1.0, 0.0, 0.0);
-			m_color_7 = fluo::Color(1.0, 0.0, 0.0);
-		}
-		else
-		{
-			m_color_1 = fluo::Color(1.0, 0.0, 0.0);
-			m_color_2 = fluo::Color(1.0, 0.0, 0.0);
-			m_color_3 = fluo::Color(1.0, 1.0, 0.0);
-			m_color_4 = fluo::Color(0.0, 1.0, 0.0);
-			m_color_5 = fluo::Color(0.0, 1.0, 1.0);
-			m_color_6 = fluo::Color(0.0, 0.0, 1.0);
-			m_color_7 = fluo::Color(0.0, 0.0, 1.0);
-		}
-		break;
-	case 1://primary secondary
-		if (inv > 0.0)
-		{
-			m_color_1 = c2;
-			m_color_2 = c2;
-			m_color_3 = c2 * 0.75 + c1 * 0.25;
-			m_color_4 = (c1 + c2) * 0.5;
-			m_color_5 = c1 * 0.75 + c2 * 0.25;
-			m_color_6 = c1;
-			m_color_7 = c1;
-		}
-		else
-		{
-			m_color_1 = c1;
-			m_color_2 = c1;
-			m_color_3 = c1 * 0.75 + c2 * 0.25;
-			m_color_4 = (c1 + c2) * 0.5;
-			m_color_5 = c2 * 0.75 + c1 * 0.25;
-			m_color_6 = c2;
-			m_color_7 = c2;
-		}
-		break;
-	case 2://hot
-		if (inv > 0.0)
-		{
-			m_color_1 = fluo::Color(0.0, 0.0, 0.0);
-			m_color_2 = fluo::Color(0.0, 0.0, 0.0);
-			m_color_3 = fluo::Color(0.5, 0.0, 0.0);
-			m_color_4 = fluo::Color(1.0, 0.0, 0.0);
-			m_color_5 = fluo::Color(1.0, 1.0, 0.0);
-			m_color_6 = fluo::Color(1.0, 1.0, 1.0);
-			m_color_7 = fluo::Color(1.0, 1.0, 1.0);
-		}
-		else
-		{
-			m_color_1 = fluo::Color(1.0, 1.0, 1.0);
-			m_color_2 = fluo::Color(1.0, 1.0, 1.0);
-			m_color_3 = fluo::Color(1.0, 1.0, 0.0);
-			m_color_4 = fluo::Color(1.0, 0.0, 0.0);
-			m_color_5 = fluo::Color(0.5, 0.0, 0.0);
-			m_color_6 = fluo::Color(0.0, 0.0, 0.0);
-			m_color_7 = fluo::Color(0.0, 0.0, 0.0);
-		}
-		break;
-	case 3://cool
-		if (inv > 0.0)
-		{
-			m_color_1 = fluo::Color(0.0, 1.0, 1.0);
-			m_color_2 = fluo::Color(0.0, 1.0, 1.0);
-			m_color_3 = fluo::Color(0.25, 0.75, 1.0);
-			m_color_4 = fluo::Color(0.5, 0.5, 1.0);
-			m_color_5 = fluo::Color(0.75, 0.25, 1.0);
-			m_color_6 = fluo::Color(1.0, 0.0, 1.0);
-			m_color_7 = fluo::Color(1.0, 0.0, 1.0);
-		}
-		else
-		{
-			m_color_1 = fluo::Color(1.0, 0.0, 1.0);
-			m_color_2 = fluo::Color(1.0, 0.0, 1.0);
-			m_color_3 = fluo::Color(0.75, 0.25, 1.0);
-			m_color_4 = fluo::Color(0.5, 0.5, 1.0);
-			m_color_5 = fluo::Color(0.25, 0.75, 1.0);
-			m_color_6 = fluo::Color(0.0, 1.0, 1.0);
-			m_color_7 = fluo::Color(0.0, 1.0, 1.0);
-		}
-		break;
-	case 4://diverging
-		if (inv > 0.0)
-		{
-			m_color_1 = fluo::Color(0.25, 0.3, 0.75);
-			m_color_2 = fluo::Color(0.25, 0.3, 0.75);
-			m_color_3 = fluo::Color(0.475, 0.5, 0.725);
-			m_color_4 = fluo::Color(0.7, 0.7, 0.7);
-			m_color_5 = fluo::Color(0.7, 0.35, 0.425);
-			m_color_6 = fluo::Color(0.7, 0.0, 0.15);
-			m_color_7 = fluo::Color(0.7, 0.0, 0.15);
-		}
-		else
-		{
-			m_color_1 = fluo::Color(0.7, 0.0, 0.15);
-			m_color_2 = fluo::Color(0.7, 0.0, 0.15);
-			m_color_3 = fluo::Color(0.7, 0.35, 0.425);
-			m_color_4 = fluo::Color(0.7, 0.7, 0.7);
-			m_color_5 = fluo::Color(0.475, 0.5, 0.725);
-			m_color_6 = fluo::Color(0.25, 0.3, 0.75);
-			m_color_7 = fluo::Color(0.25, 0.3, 0.75);
-		}
-		break;
-	case 5://monochrome
-		if (inv > 0.0)
-		{
-			m_color_1 = fluo::Color(0.0, 0.0, 0.0);
-			m_color_2 = fluo::Color(0.0, 0.0, 0.0);
-			m_color_3 = fluo::Color(0.25, 0.25, 0.25);
-			m_color_4 = fluo::Color(0.5, 0.5, 0.5);
-			m_color_5 = fluo::Color(0.75, 0.75, 0.75);
-			m_color_6 = fluo::Color(1.0, 1.0, 1.0);
-			m_color_7 = fluo::Color(1.0, 1.0, 1.0);
-		}
-		else
-		{
-			m_color_1 = fluo::Color(1.0, 1.0, 1.0);
-			m_color_2 = fluo::Color(1.0, 1.0, 1.0);
-			m_color_3 = fluo::Color(0.75, 0.75, 0.75);
-			m_color_4 = fluo::Color(0.5, 0.5, 0.5);
-			m_color_5 = fluo::Color(0.25, 0.25, 0.25);
-			m_color_6 = fluo::Color(0.0, 0.0, 0.0);
-			m_color_7 = fluo::Color(0.0, 0.0, 0.0);
-		}
-		break;
-	case 6://high-key
-		if (inv > 0.0)
-		{
-			m_color_1 = fluo::Color(1.0, 1.0, 1.0);
-			m_color_2 = fluo::Color(1.0, 1.0, 1.0);
-			m_color_3 = c1 * 0.25 + fluo::Color(1.0, 1.0, 1.0)*0.75;
-			m_color_4 = (c1 + fluo::Color(1.0, 1.0, 1.0))*0.5;
-			m_color_5 = c1 * 0.75 + fluo::Color(1.0, 1.0, 1.0)*0.25;
-			m_color_6 = c1;
-			m_color_7 = c1;
-		}
-		else
-		{
-			m_color_1 = c1;
-			m_color_2 = c1;
-			m_color_3 = c1 * 0.75 + fluo::Color(1.0, 1.0, 1.0)*0.25;
-			m_color_4 = (c1 + fluo::Color(1.0, 1.0, 1.0))*0.5;
-			m_color_5 = c1 * 0.25 + fluo::Color(1.0, 1.0, 1.0)*0.75;
-			m_color_6 = fluo::Color(1.0, 1.0, 1.0);
-			m_color_7 = fluo::Color(1.0, 1.0, 1.0);
-		}
-		break;
-	case 7://low-key
-		if (inv > 0.0)
-		{
-			m_color_1 = c1;
-			m_color_2 = c1;
-			m_color_3 = c1 * (0.025 + 0.75);
-			m_color_4 = c1 * 0.55;
-			m_color_5 = c1 * (0.075 + 0.25);
-			m_color_6 = c1 * 0.1;
-			m_color_7 = c1 * 0.1;
-		}
-		else
-		{
-			m_color_1 = c1 * 0.1;
-			m_color_2 = c1 * 0.1;
-			m_color_3 = c1 * (0.075 + 0.25);
-			m_color_4 = c1 * 0.55;
-			m_color_5 = c1 * (0.025 + 0.75);
-			m_color_6 = c1;
-			m_color_7 = c1;
-		}
-		break;
-	case 8://high transparency
-		if (inv > 0.0)
-		{
-			m_color_1 = fluo::Color(0.0, 0.0, 0.0);
-			m_color_2 = fluo::Color(0.0, 0.0, 0.0);
-			m_color_3 = c1 * 0.25 + fluo::Color(0.0, 0.0, 0.0) * 0.75;
-			m_color_4 = c1 * 0.5 + fluo::Color(0.0, 0.0, 0.0) * 0.5;
-			m_color_5 = c1 * 0.75 + fluo::Color(0.0, 0.0, 0.0) * 0.25;
-			m_color_6 = c1;
-			m_color_7 = c1;
-		}
-		else
-		{
-			m_color_1 = c1;
-			m_color_2 = c1;
-			m_color_3 = c1 * 0.75 + fluo::Color(0.0, 0.0, 0.0) * 0.25;
-			m_color_4 = c1 * 0.5 + fluo::Color(0.0, 0.0, 0.0) * 0.5;
-			m_color_5 = c1 * 0.25 + fluo::Color(0.0, 0.0, 0.0) * 0.75;
-			m_color_6 = fluo::Color(0.0, 0.0, 0.0);
-			m_color_7 = fluo::Color(0.0, 0.0, 0.0);
-		}
-		break;
 	}
 }
 

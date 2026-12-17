@@ -34,6 +34,12 @@ DEALINGS IN THE SOFTWARE.
 #include <ImgShader.h>
 #include <Color.h>
 #include <VertexArray.h>
+#include <CompSelector.h>
+#include <Cell.h>
+#include <MainSettings.h>
+#include <FontGlyph.h>
+#include <glm/glm.hpp>
+#include <glm/gtc/matrix_transform.hpp>
 
 using namespace flrd;
 
@@ -43,7 +49,8 @@ void CompBoxRenderer::render()
 	if (!view)
 		return;
 
-	if (m_cell_list->empty())
+	auto& cell_list = glbin_comp_selector.GetSelectedList();
+	if (cell_list.empty())
 		return;
 	double width = glbin_settings.m_line_width;
 
@@ -52,10 +59,12 @@ void CompBoxRenderer::render()
 	assert(shader);
 	shader->bind();
 
+	auto gl_size = view->GetGLSize();
+	auto size = view->GetSize();
 	glm::mat4 matrix = glm::ortho(float(0),
-		float(m_gl_size.w()), float(0), float(m_gl_size.h()));
+		float(gl_size.w()), float(0), float(gl_size.h()));
 	shader->setLocalParamMatrix(0, glm::value_ptr(matrix));
-	shader->setLocalParam(0, m_size.w(), m_size.h(), width, 0.0);
+	shader->setLocalParam(0, size.w(), size.h(), width, 0.0);
 
 	auto va_rulers =
 		glbin_vertex_array_manager.vertex_array(flvr::VAType::VA_Rulers);
@@ -78,6 +87,8 @@ void CompBoxRenderer::GetCellPoints(fluo::BBox& box,
 	fluo::Point& p1, fluo::Point& p2, fluo::Point& p3, fluo::Point& p4,
 	fluo::Transform& mv, fluo::Transform& p) const
 {
+	auto view = context_->view.lock();
+
 	//get 6 points of the jack of bbox
 	fluo::Point pp[6];
 	fluo::Point c = box.center();
@@ -103,8 +114,9 @@ void CompBoxRenderer::GetCellPoints(fluo::BBox& box,
 		maxy = std::max(maxy, pp[i].y());
 	}
 
-	int nx = m_gl_size.w();
-	int ny = m_gl_size.h();
+	auto gl_size = view->GetGLSize();
+	int nx = gl_size.w();
+	int ny = gl_size.h();
 
 	p1 = fluo::Point((minx + 1) * nx / 2, (miny + 1) * ny / 2, 0.0);
 	p2 = fluo::Point((maxx + 1) * nx / 2, (miny + 1) * ny / 2, 0.0);
@@ -114,26 +126,30 @@ void CompBoxRenderer::GetCellPoints(fluo::BBox& box,
 
 unsigned int CompBoxRenderer::GenerateCellVerts(std::vector<float>& verts)
 {
+	auto view = context_->view.lock();
+
 	float w = glbin_font_glyph_manager.get_size() / 4.0f;
 	float px = 0, py = 0;
 
 	fluo::Transform mv;
 	fluo::Transform p;
-	mv.set(glm::value_ptr(m_mv_mat));
-	p.set(glm::value_ptr(m_proj_mat));
+	glm::mat4 mv_mat = view->GetModelView();
+	glm::mat4 proj_mat = view->GetProjection();
+	mv.set(glm::value_ptr(mv_mat));
+	p.set(glm::value_ptr(proj_mat));
 
 	//estimate
-	size_t vert_num = m_cell_list->size();
+	auto& cell_list = glbin_comp_selector.GetSelectedList();
+	size_t vert_num = cell_list.size();
 	verts.reserve(vert_num * 48);
 
 	unsigned int num = 0;
 	fluo::Point p1, p2, p3, p4;
-	fluo::Color c = GetTextColor();
-	auto scale = m_cell_list->scale;
-	for (auto it = m_cell_list->begin();
-		it != m_cell_list->end(); ++it)
+	fluo::Color c = view->GetTextColor();
+	auto scale = cell_list.scale;
+	for (auto& it : cell_list)
 	{
-		fluo::BBox box = it->second->GetBox(scale);
+		fluo::BBox box = it.second->GetBox(scale);
 		GetCellPoints(box, p1, p2, p3, p4, mv, p);
 
 		verts.push_back(static_cast<float>(p1.x())); verts.push_back(static_cast<float>(p1.y())); verts.push_back(0.0f);

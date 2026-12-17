@@ -34,7 +34,6 @@ DEALINGS IN THE SOFTWARE.
 #include <BrickTexture.h>
 #include <DataBrick.h>
 #include <VolumeRenderer.h>
-#include <Cell.h>
 #include <set>
 
 using namespace flrd;
@@ -49,6 +48,7 @@ ComponentSelector::ComponentSelector():
 	m_max_num(0)
 {
 	m_list = std::make_unique<CelpList>();
+	m_sel_list = std::make_unique<CelpList>();
 }
 
 ComponentSelector::~ComponentSelector()
@@ -118,12 +118,11 @@ void ComponentSelector::SelectCompsCanvas(const std::vector<unsigned long long>&
 	if (!view)
 		return;
 
-	flrd::CelpList cl;
+	m_sel_list->clear();
 	if (sel_all)
-		glbin_comp_analyzer.GetAllCelp(cl);
+		glbin_comp_analyzer.GetAllCelp(*m_sel_list);
 	else
-		glbin_comp_analyzer.GetCelpFromIds(cl, ids);
-	view->SetCellList(cl);
+		glbin_comp_analyzer.GetCelpFromIds(*m_sel_list, ids);
 	//view->RefreshGL(39);
 }
 

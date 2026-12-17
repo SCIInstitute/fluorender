@@ -92,6 +92,8 @@ namespace flrd
 		void SelectList();
 		void EraseList();
 
+		CelpList& GetSelectedList() { return *m_sel_list; }
+
 	private:
 		bool m_sel_all;
 		unsigned long long m_id;
@@ -103,6 +105,7 @@ namespace flrd
 		std::set<unsigned long long> m_sel_ids;
 		int m_sel_mode;//0:single; 1:multiple
 		std::unique_ptr<CelpList> m_list;
+		std::unique_ptr<CelpList> m_sel_list;
 
 	private:
 		bool CompareSize(unsigned int size);

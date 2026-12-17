@@ -30,6 +30,7 @@ DEALINGS IN THE SOFTWARE.
 #define ColormapRenderer_h
 
 #include <BaseRenderer.h>
+#include <Color.h>
 #include <memory>
 
 class RenderView;
@@ -58,6 +59,25 @@ namespace flrd
 
 	private:
 		std::shared_ptr<ColormapContext> context_;
+
+		//volume color map
+		//double m_value_1;
+		fluo::Color m_color_1;
+		double m_value_2;
+		fluo::Color m_color_2;
+		double m_value_3;
+		fluo::Color m_color_3;
+		double m_value_4;
+		fluo::Color m_color_4;
+		double m_value_5;
+		fluo::Color m_color_5;
+		double m_value_6;
+		fluo::Color m_color_6;
+		//double m_value_7;
+		fluo::Color m_color_7;
+
+	private:
+		void SetColormapColors(int colormap, const fluo::Color& c1, const fluo::Color& c2, double inv);
 	};
 }
 #endif//ColormapRenderer_h

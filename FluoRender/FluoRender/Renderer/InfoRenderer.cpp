@@ -27,31 +27,56 @@ DEALINGS IN THE SOFTWARE.
 */
 
 #include <InfoRenderer.h>
+#include <Global.h>
+#include <Tokens.h>
+#include <RenderView.h>
+#include <FontGlyph.h>
+#include <MainSettings.h>
+#include <VolumeSelector.h>
+#include <RendererFactory.h>
+#include <TextRenderer.h>
+#include <VolumePoint.h>
+#include <VolumeData.h>
+#include <MovieMaker.h>
 
 using namespace flrd;
 
 void InfoRenderer::render()
 {
+	auto view = context_->view.lock();
+	if (!view)
+		return;
+	auto base = glbin_renderer_factory.getOrCreate(gstTextRenderer);
+	auto text_renderer = std::dynamic_pointer_cast<TextRenderer>(base);
+	if (!text_renderer)
+		return;
+	auto text_context = std::dynamic_pointer_cast<TextRenderContext>(text_renderer->getContext());
+	if (!text_context)
+		return;
+
+	bool interactive = view->GetInteractive();
+	auto rsize = view->GetRenderSize();
+	int nx = rsize.w();
+	int ny = rsize.h();
 	float sx, sy;
 	sx = static_cast<float>(2.0 / nx);
 	sy = static_cast<float>(2.0 / ny);
 	float px, py;
-	float gapw = static_cast<float>(glbin_text_tex_manager.get_size());
+	float gapw = static_cast<float>(glbin_font_glyph_manager.get_size());
 	float gaph = gapw * 2.0f;
 
-	double fps = 1.0 / glbin.getStopWatch(gstStopWatch)->average();
-	fps = std::max(fps, 0.0);
-	fluo::Color text_color = GetTextColor();
+	double fps = view->GetFps();
+	fluo::Color text_color = view->GetTextColor();
 	std::wstring str;
 	std::wostringstream tos;
 
 	tos << L"FPS: " << std::fixed << std::setprecision(2) << fps;
 	if (glbin_settings.m_mem_swap)
 	{
-		tos << L", Interact: " << (intactive ? L"Yes" : L"No")
-			<< L", Bricks: " << flvr::TextureRenderer::get_finished_bricks()
-			<< L", Quota: " << flvr::TextureRenderer::get_quota_bricks()
-			<< L", Update Time: " << flvr::TextureRenderer::get_cor_up_time();
+		tos << L", Interact: " << (interactive ? L"Yes" : L"No")
+			<< L", Bricks: " << view->GetFinishedBrickNum()
+			<< L", Quota: " << 0//flvr::TextureRenderer::get_quota_bricks()
+			<< L", Update Time: " << 0;//flvr::TextureRenderer::get_cor_up_time();
 	}
 	if (glbin_vol_selector.GetBrushUsePres())
 		tos << L", Pressure: " << std::fixed << std::setprecision(2) << glbin_vol_selector.GetPressure();
@@ -59,38 +84,46 @@ void InfoRenderer::render()
 	str = tos.str();
 	px = static_cast<float>(gapw - nx / 2.0);
 	py = static_cast<float>(ny / 2.0 - gaph / 2.0);
-	m_text_renderer->render_text(
-		str, text_color,
-		px * sx, py * sy, sx, sy);
+	text_context->text = str;
+	text_context->color = text_color;
+	text_context->x = px * sx;
+	text_context->y = py * sy;
+	text_context->sx = sx;
+	text_context->sy = sy;
+	text_renderer->render();
 
 	tos.str(L"");
 	tos.clear();
 
-	auto cur_vd = m_cur_vol.lock();
+	auto cur_vd = view->GetCurrentVolume();
+	int draw_info = view->GetDrawInfo();
 
-	if ((m_draw_info & INFO_T) &&
-		(m_draw_info & INFO_X) &&
-		(m_draw_info & INFO_Y) &&
-		(m_draw_info & INFO_Z))
+	if ((draw_info & INFO_T) &&
+		(draw_info & INFO_X) &&
+		(draw_info & INFO_Y) &&
+		(draw_info & INFO_Z))
 	{
 		fluo::Point p;
 		glbin_volume_point.SetVolumeData(cur_vd);
-		if ((glbin_volume_point.GetPointVolumeBoxOnePoint(m_mouse_x, m_mouse_y, p) > 0.0) ||
-			glbin_volume_point.GetPointPlane(m_mouse_x, m_mouse_y, 0, p) > 0.0)
+		int mx = view->GetMouseClientX();
+		int my = view->GetMouseClientY();
+		if ((glbin_volume_point.GetPointVolumeBoxOnePoint(mx, my, p) > 0.0) ||
+			glbin_volume_point.GetPointPlane(mx, my, 0, p) > 0.0)
 		{
-			tos << L"T: " << m_tseq_cur_num
+			tos << L"T: " << view->GetSeqCurrentFrame()
 				<< L", X: " << std::fixed << std::setprecision(2) << p.x()
 				<< L", Y: " << std::fixed << std::setprecision(2) << p.y()
 				<< L", Z: " << std::fixed << std::setprecision(2) << p.z();
 			str = tos.str();
 			px = static_cast<float>(gapw - nx / 2.0);
 			py = static_cast<float>(ny / 2.0 - gaph);
-			m_text_renderer->render_text(
-				str, text_color,
-				px * sx, py * sy, sx, sy);
+			text_context->text = str;
+			text_context->x = px * sx;
+			text_context->y = py * sy;
+			text_renderer->render();
 		}
 	}
-	else if (m_draw_info & INFO_Z)
+	else if (draw_info & INFO_Z)
 	{
 		if (cur_vd)
 		{
@@ -98,7 +131,7 @@ void InfoRenderer::render()
 			double val = clips.GetClipWorld(fluo::ClipPlane::ZNeg);
 			tos << L"Z: " << std::fixed << std::setprecision(2) << val << L"\u03BCm";
 			str = tos.str();
-			if (m_draw_frame)
+			if (view->GetDrawCropFrame())
 			{
 				px = static_cast<float>(0.01 * glbin_moviemaker.GetCropW() + glbin_moviemaker.GetCropX() - nx / 2.0);
 				py = static_cast<float>(0.04 * glbin_moviemaker.GetCropH() + glbin_moviemaker.GetCropY() - ny / 2.0);
@@ -108,22 +141,24 @@ void InfoRenderer::render()
 				px = static_cast<float>(0.01 * nx - nx / 2.0);
 				py = static_cast<float>(0.04 * ny - ny / 2.0);
 			}
-			m_text_renderer->render_text(
-				str, text_color,
-				px * sx, py * sy, sx, sy);
+			text_context->text = str;
+			text_context->x = px * sx;
+			text_context->y = py * sy;
+			text_renderer->render();
 		}
 	}
 
 	if (glbin_settings.m_test_wiref)
 	{
-		if (m_channel_mix_mode == ChannelMixMode::Depth && m_mvr)
+		/*if (m_channel_mix_mode == ChannelMixMode::Depth && m_mvr)
 		{
 			str = L"SLICES: " + std::to_wstring(m_mvr->get_slice_num());
 			px = static_cast<float>(gapw - nx / 2.0);
 			py = static_cast<float>(ny / 2.0 - gaph * 1.5);
-			m_text_renderer->render_text(
-				str, text_color,
-				px * sx, py * sy, sx, sy);
+			text_context->text = str;
+			text_context->x = px * sx;
+			text_context->y = py * sy;
+			text_renderer->render();
 		}
 		else
 		{
@@ -136,11 +171,12 @@ void InfoRenderer::render()
 					str = L"SLICES_" + std::to_wstring(index + 1) + L": " + std::to_wstring(vd->GetVolumeRenderer().get_slice_num());
 					px = static_cast<float>(gapw - nx / 2.0);
 					py = static_cast<float>(ny / 2.0 - gaph * (3 + index) / 2);
-					m_text_renderer->render_text(
-						str, text_color,
-						px * sx, py * sy, sx, sy);
+					text_context->text = str;
+					text_context->x = px * sx;
+					text_context->y = py * sy;
+					text_renderer->render();
 				}
 			}
-		}
+		}*/
 	}
 }

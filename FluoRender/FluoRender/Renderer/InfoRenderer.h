@@ -57,7 +57,7 @@ namespace flrd
 		}
 
 	private:
-		std::shared_ptr<InfoRenderer> context_;
+		std::shared_ptr<InfoContext> context_;
 	};
 }
 #endif//InfoRenderer_h

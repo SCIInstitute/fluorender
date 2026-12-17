@@ -30,6 +30,7 @@ DEALINGS IN THE SOFTWARE.
 #define ViewRenderer_h
 
 #include <BaseRenderer.h>
+#include <FramebufferState.h>
 #include <glm/glm.hpp>
 #include <memory>
 

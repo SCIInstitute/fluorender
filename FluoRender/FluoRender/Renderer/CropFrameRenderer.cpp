@@ -27,7 +27,13 @@ DEALINGS IN THE SOFTWARE.
 */
 
 #include <CropFrameRenderer.h>
+#include <Global.h>
+#include <Tokens.h>
 #include <RenderView.h>
+#include <VertexArray.h>
+#include <ShaderProgram.h>
+#include <ImgShader.h>
+#include <MovieMaker.h>
 
 using namespace flrd;
 
