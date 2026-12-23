@@ -178,6 +178,10 @@ public:
 	inline int h() const { return height; }
 	inline void w(int w) { width = w; }
 	inline void h(int h) { height = h; }
+	inline int x() const { return width; }
+	inline int y() const { return height; }
+	inline void x(int x) { width = x; }
+	inline void y(int y) { height = y; }
 
 	inline bool isValid() const {
 		return width > 0 && height > 0;
@@ -367,6 +371,12 @@ public:
 	inline void w(int w) { width = w; }
 	inline void h(int h) { height = h; }
 	inline void d(int d) { depth = d; }
+	inline int x() const { return width; }
+	inline int y() const { return height; }
+	inline int z() const { return depth; }
+	inline void x(int x) { width = x; }
+	inline void y(int y) { height = y; }
+	inline void z(int z) { depth = z; }
 
 	inline bool isValid() const {
 		return width > 0 && height > 0 && depth > 0;

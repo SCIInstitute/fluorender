@@ -57,6 +57,7 @@ DEALINGS IN THE SOFTWARE.
 #include <VolumeListBuilder.h>
 #include <AnnotListBuilder.h>
 #include <RenderTaskBuilder.h>
+#include <SpatialGridBuilder.h>
 #include <GlobalStates.h>
 #include <Framebuffer.h>
 #include <BaseXrRenderer.h>
@@ -132,6 +133,9 @@ bool ViewRenderer::Draw()
 
 	VolumeListBuilder volume_builder(view);
 	volume_builder.build();
+
+	SpatialGridBuilder grid_builder(view);
+	grid_builder.build();
 
 	MeshListBuilder mesh_builder(view);
 	mesh_builder.build();

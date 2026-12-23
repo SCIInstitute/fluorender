@@ -25,41 +25,38 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 */
-#ifndef _BRICK_H_
-#define _BRICK_H_
+#ifndef Brick_h
+#define Brick_h
 
-#include <array>
-#include <cstddef>
+#include <Size.h>
 
 namespace flvr
 {
 	class Brick
 	{
 	public:
-		using Size3 = std::array<size_t, 3>;
-		using Offset3 = std::array<size_t, 3>;
-
 		Brick() = default;
 
-		Brick(const Offset3& offset,
-			const Size3& size)
-			: m_offset(offset),
-			m_size(size)
+		Brick(const Size3D& size)
+			: size_(size)
+		{
+		}
+
+		Brick(const Size3D& size,
+			const Size3D& offset)
+			: size_(size),
+			offset_(offset)
 		{
 		}
 
 		virtual ~Brick() = default;
 
-		const Offset3& GetOffset() const noexcept { return m_offset; }
-		const Size3& GetSize()   const noexcept { return m_size; }
-
-		size_t GetWidth()  const noexcept { return m_size[0]; }
-		size_t GetHeight() const noexcept { return m_size[1]; }
-		size_t GetDepth()  const noexcept { return m_size[2]; }
+		const Size3D& getSize()   const noexcept { return size_; }
+		const Size3D& getOffset() const noexcept { return offset_; }
 
 	protected:
-		Offset3 m_offset{ 0, 0, 0 }; // voxel offset in volume
-		Size3   m_size{ 0, 0, 0 };   // logical size (no padding)
+		Size3D size_;   // voxel size
+		Size3D offset_; // voxel offset in volume
 	};
 }
-#endif//_BRICK_H_
+#endif//Brick_h

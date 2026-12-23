@@ -47,10 +47,6 @@
 #define BRICK_FILE_TYPE_JPEG	2
 #define BRICK_FILE_TYPE_ZLIB	3
 
-#ifndef __glew_h__
-typedef unsigned int GLenum;
-#endif
-
 namespace flvr
 {
 	enum class CompType : int;
@@ -109,11 +105,18 @@ namespace flvr
 	class DataBrick : public Brick
 	{
 	public:
-		DataBrick(const Offset3& offset,
-			const Size3& size,
+		DataBrick(const Size3D& size) :
+			Brick(size) { }
+
+		DataBrick(const Size3D& size,
+			const Size3D& offset) :
+			Brick(size, offset) { }
+
+		DataBrick(const Size3D& offset,
+			const Size3D& size,
 			const fluo::RawData& source,
 
-			const Size3& stride);
+			const Size3D& stride);
 		DataBrick(std::shared_ptr<fluo::RawData> rd,
 			const fluo::Vector& size, int byte,
 			const fluo::Vector& off_size,
@@ -260,12 +263,12 @@ namespace flvr
 			fluo::Byte* dst,
 			const fluo::Byte* src,
 			size_t            bytes_per_voxel,
-			const Size3& size,
-			const Size3& stride);
+			const Size3D& size,
+			const Size3D& stride);
 
 	private:
-		const fluo::RawData& m_source;  // non-owning reference to source data
-		Size3          m_stride;  // padded stride in source data
+		std::weak_ptr<fluo::RawData> m_source;  // non-owning reference to source data
+		Size3D          m_stride;  // padded stride in source data
 
 		//! bbox edges
 		fluo::Ray edge_[12];

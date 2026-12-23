@@ -43,6 +43,9 @@ void RenderTaskBuilder::build()
 	if (!view)
 		return;
 
+	if (!view->GetTaskListDirty())
+		return;
+
 	auto channel_mix_mode = view->GetChannelMixMode();
 	switch (channel_mix_mode)
 	{
@@ -54,6 +57,8 @@ void RenderTaskBuilder::build()
 		break;
 	}
 	view->SetCurrentTask(0);
+
+	view->SetTaskListDirty(false);
 }
 
 void RenderTaskBuilder::buildLayered()
@@ -315,53 +320,61 @@ void RenderTaskBuilder::buildDepthMip()
 	if (vd_list.empty())
 		return;
 
-	if (vd_list.size() > 1)
-	{
-		//multiple renderer
-		auto task = std::make_unique<flvr::DrawMultipleBricksTask>();
-		task_list.push_back(std::move(task));
-	}
-	else
-	{
-		//single renderer
-		auto task = std::make_unique<flvr::DrawSingleBrickTask>();
-		task_list.push_back(std::move(task));
-	}
+	auto& grid = view->GetSpatialGrid();
+	auto& box_list = grid.getBoxes();
+	if (box_list.empty())
+		return;
 
-	//effects
-	auto shading_list = view->GetVolumesWithShading();
-	if (!shading_list.empty())
+	for (auto& box : box_list)
 	{
-		//scattering
-		auto task_fb = std::make_unique<flvr::DrawFramebufferTask>();
-		task_list.push_back(std::move(task_fb));
-		//shading
-		if (shading_list.size() > 1)
+		if (vd_list.size() > 1)
 		{
 			//multiple renderer
-			auto task = std::make_unique<flvr::DrawMultipleBricksShadingTask>();
+			auto task = std::make_unique<flvr::DrawMultipleBricksTask>();
 			task_list.push_back(std::move(task));
 		}
 		else
 		{
 			//single renderer
-			auto task = std::make_unique<flvr::DrawSingleBrickShadingTask>();
+			auto task = std::make_unique<flvr::DrawSingleBrickTask>();
 			task_list.push_back(std::move(task));
 		}
-	}
-	auto shadow_list = view->GetVolumesWithShadow();
-	if (!shadow_list.empty())
-	{
-		//shadow
-		auto task_fb = std::make_unique<flvr::DrawFramebufferTask>();
-		task_list.push_back(std::move(task_fb));
-	}
-	auto outline_list = view->GetVolumesWithOutline();
-	if (!outline_list.empty())
-	{
-		//shadow
-		auto task_fb = std::make_unique<flvr::DrawFramebufferTask>();
-		task_list.push_back(std::move(task_fb));
+
+		//effects
+		auto shading_list = view->GetVolumesWithShading();
+		if (!shading_list.empty())
+		{
+			//scattering
+			auto task_fb = std::make_unique<flvr::DrawFramebufferTask>();
+			task_list.push_back(std::move(task_fb));
+			//shading
+			if (shading_list.size() > 1)
+			{
+				//multiple renderer
+				auto task = std::make_unique<flvr::DrawMultipleBricksShadingTask>();
+				task_list.push_back(std::move(task));
+			}
+			else
+			{
+				//single renderer
+				auto task = std::make_unique<flvr::DrawSingleBrickShadingTask>();
+				task_list.push_back(std::move(task));
+			}
+		}
+		auto shadow_list = view->GetVolumesWithShadow();
+		if (!shadow_list.empty())
+		{
+			//shadow
+			auto task_fb = std::make_unique<flvr::DrawFramebufferTask>();
+			task_list.push_back(std::move(task_fb));
+		}
+		auto outline_list = view->GetVolumesWithOutline();
+		if (!outline_list.empty())
+		{
+			//shadow
+			auto task_fb = std::make_unique<flvr::DrawFramebufferTask>();
+			task_list.push_back(std::move(task_fb));
+		}
 	}
 }
 

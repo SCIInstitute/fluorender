@@ -30,6 +30,7 @@
 #define VolumePyramid_h
 
 #include <RawData.h>
+#include <VolumeLevel.h>
 #include <BBox.h>
 #include <Transform.h>
 #include <Point.h>
@@ -37,6 +38,7 @@
 #include <glm/mat4x4.hpp>
 #include <vector>
 #include <unordered_map>
+#include <memory>
 
 namespace fluo
 {
@@ -44,8 +46,6 @@ namespace fluo
 }
 namespace flvr
 {
-	class DataBrick;
-	struct Pyramid_Level;
 	class FileLocInfo;
 	struct TexComp;
 	enum class CompType : int;
@@ -186,6 +186,8 @@ namespace flvr
 		void build_bricks(std::vector<std::shared_ptr<DataBrick>> &bricks,
 			const fluo::Vector& size, int bytes);
 
+		std::vector<std::unique_ptr<VolumeLevel>> pyramid_;
+
 		//remember the brick size, as it may change
 		int build_max_tex_size_;
 		//expected brick size, 0: ignored
@@ -234,7 +236,6 @@ namespace flvr
 		int pyramid_copy_lv_;
 		int filetype_;
 
-		std::vector<Pyramid_Level> pyramid_;
 		std::vector<std::vector<std::vector<std::vector<std::shared_ptr<FileLocInfo>>>>> filenames_;
 
 		std::vector<std::shared_ptr<FileLocInfo>> filename_;
