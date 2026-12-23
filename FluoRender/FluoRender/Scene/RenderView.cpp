@@ -662,6 +662,63 @@ std::string RenderView::GetOGLVersion() const
 	return m_GLversion;
 }
 
+bool RenderView::GetAnyVolumeInMip()
+{
+	for (auto& it : m_volume_list)
+	{
+		auto vd = it.lock();
+		if (vd && vd->GetRenderMode() ==
+			flvr::RenderMode::Mip)
+			return true;
+	}
+	return false;
+}
+
+std::vector<std::weak_ptr<VolumeData>> RenderView::GetVolumesWithShading()
+{
+	std::vector<std::weak_ptr<VolumeData>> local_list;
+	//generate list
+	for (auto& it : m_volume_list)
+	{
+		auto vd = it.lock();
+		if (vd && vd->GetShadingEnable())
+		{
+			local_list.push_back(vd);
+		}
+	}
+	return local_list;
+}
+
+std::vector<std::weak_ptr<VolumeData>> RenderView::GetVolumesWithShadow()
+{
+	std::vector<std::weak_ptr<VolumeData>> local_list;
+	//generate list
+	for (auto& it : m_volume_list)
+	{
+		auto vd = it.lock();
+		if (vd && vd->GetShadowEnable())
+		{
+			local_list.push_back(vd);
+		}
+	}
+	return local_list;
+}
+
+std::vector<std::weak_ptr<VolumeData>> RenderView::GetVolumesWithOutline()
+{
+	std::vector<std::weak_ptr<VolumeData>> local_list;
+	//generate list
+	for (auto& it : m_volume_list)
+	{
+		auto vd = it.lock();
+		if (vd && vd->GetOutline())
+		{
+			local_list.push_back(vd);
+		}
+	}
+	return local_list;
+}
+
 //init
 void RenderView::InitView(unsigned int type)
 {

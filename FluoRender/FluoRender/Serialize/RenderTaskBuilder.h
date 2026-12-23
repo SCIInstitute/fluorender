@@ -44,8 +44,13 @@ public:
 		return "RenderTaskBuilder";
 	}
 
+private:
 	void buildLayered();
+
+
 	void buildDepth();
+	void buildDepthMip();
+	void buildDepthStandard();
 };
 
 #endif//RenderTaskBuilder_h

@@ -172,6 +172,10 @@ public:
 			return m_volume_list[0].lock();
 		return vd;
 	}
+	bool GetAnyVolumeInMip();
+	std::vector<std::weak_ptr<VolumeData>> GetVolumesWithShading();
+	std::vector<std::weak_ptr<VolumeData>> GetVolumesWithShadow();
+	std::vector<std::weak_ptr<VolumeData>> GetVolumesWithOutline();
 
 	//task list
 	void SetCurrentTask(size_t idx) { m_current_task = idx; }

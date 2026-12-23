@@ -37,7 +37,11 @@ namespace flvr
 	enum class RenderTaskType : int
 	{
 		None = 0,
-		DrawBrick,
+		DrawSingleBrick,
+		DrawSingleBrickShading,
+		DrawMultipleBricks,
+		DrawMultipleBricksShading,
+		DrawFramebuffer,
 		CompositeBricks,
 		CompositeVolume,
 		DrawMesh

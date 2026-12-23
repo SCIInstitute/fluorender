@@ -26,10 +26,23 @@ FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 */
 
-#include <DrawBrickTask.h>
+#ifndef DrawFramebufferTask_h
+#define DrawFramebufferTask_h
 
-using namespace flvr;
+#include <RenderTask.h>
 
-void DrawBrickTask::execute()
+namespace flvr
 {
+	class DrawFramebufferTask : public RenderTask
+	{
+	public:
+		DrawFramebufferTask() : RenderTask(RenderTaskType::DrawFramebuffer) {}
+		virtual void execute() override;
+
+		void setBrick(const std::shared_ptr<DataBrick>& brick) { brick_ = brick; }
+
+	private:
+		std::weak_ptr<flvr::DataBrick> brick_;
+	};
 }
+#endif//DrawFramebufferTask_h
