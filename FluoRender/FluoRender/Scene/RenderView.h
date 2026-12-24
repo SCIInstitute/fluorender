@@ -913,18 +913,6 @@ private:
 #endif
 
 private:
-	//different volume drawing modes
-	void DrawVolumesStandardDepth(const std::vector<std::weak_ptr<VolumeData>> &list, int peel = 0);
-	void DrawVolumesMipDepth(const std::vector<std::weak_ptr<VolumeData>> &list, int peel = 0);
-	void DrawVolumesComp(const std::vector<std::weak_ptr<VolumeData>> &list, int peel = 0);
-	void DrawVolumeCompMip(const std::weak_ptr<VolumeData>& vd, int peel = 0);
-	void DrawVolumeCompStandard(const std::weak_ptr<VolumeData>& vd, int peel = 0);
-	//effect overlays
-	void DrawOverlayShadingVolume(const std::vector<std::weak_ptr<VolumeData>>& list);
-	void DrawOverlayScatteringVolume(const std::vector<std::weak_ptr<VolumeData>>& list);
-	void DrawOverlayShadowVolume(const std::vector<std::weak_ptr<VolumeData>>& list);
-	void DrawOverlayOutlineVolume(const std::vector<std::weak_ptr<VolumeData>>& list);
-
 	//depth
 	double CalcZ(double z);
 

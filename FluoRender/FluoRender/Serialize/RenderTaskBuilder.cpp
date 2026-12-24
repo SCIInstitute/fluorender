@@ -101,10 +101,22 @@ void RenderTaskBuilder::buildVolumeData(const std::shared_ptr<VolumeData>& vd)
 	if (!vd)
 		return;
 
+	if (vd->GetRenderMode() == flvr::RenderMode::Mip)
+		buildVolumeDataMip(vd);
+	else
+		buildVolumeDataStandard(vd);
+}
+
+void RenderTaskBuilder::buildVolumeDataMip(const std::shared_ptr<VolumeData>& vd)
+{
 	auto view = view_.lock();
 
 	auto& task_list = view->GetTaskList();
-	
+
+	//save final buffer
+	auto task_final_buffer = std::make_unique<flvr::DrawFramebufferTask>();
+	task_list.push_back(std::move(task_final_buffer));
+
 	auto& grid = vd->GetSpatialGrid();
 	auto& box_list = grid.getBoxes();
 	if (box_list.empty())
@@ -115,6 +127,83 @@ void RenderTaskBuilder::buildVolumeData(const std::shared_ptr<VolumeData>& vd)
 		auto task = std::make_unique<flvr::DrawSingleBrickTask>();
 		task_list.push_back(std::move(task));
 	}
+
+	//effects
+	bool shading = vd->GetShadingEnable();
+	if (shading)
+	{
+		//scattering
+		auto task_fb = std::make_unique<flvr::DrawFramebufferTask>();
+		task_list.push_back(std::move(task_fb));
+
+		//shading
+		for (auto& box : box_list)
+		{
+			//single renderer
+			auto task = std::make_unique<flvr::DrawSingleBrickShadingTask>();
+			task_list.push_back(std::move(task));
+		}
+	}
+	bool shadow = vd->GetShadowEnable();
+	if (shadow)
+	{
+		//shadow
+		auto task_fb = std::make_unique<flvr::DrawFramebufferTask>();
+		task_list.push_back(std::move(task_fb));
+	}
+	bool outline = vd->GetOutline();
+	if (outline)
+	{
+		//outline
+		auto task_fb = std::make_unique<flvr::DrawFramebufferTask>();
+		task_list.push_back(std::move(task_fb));
+	}
+
+	//daw data buffer
+	auto task_data_buffer = std::make_unique<flvr::DrawFramebufferTask>();
+	task_list.push_back(std::move(task_data_buffer));
+}
+
+void RenderTaskBuilder::buildVolumeDataStandard(const std::shared_ptr<VolumeData>& vd)
+{
+	auto view = view_.lock();
+
+	auto& task_list = view->GetTaskList();
+	
+	//save final buffer
+	auto task_final_buffer = std::make_unique<flvr::DrawFramebufferTask>();
+	task_list.push_back(std::move(task_final_buffer));
+
+	auto& grid = vd->GetSpatialGrid();
+	auto& box_list = grid.getBoxes();
+	if (box_list.empty())
+		return;
+
+	for (auto& box : box_list)
+	{
+		auto task = std::make_unique<flvr::DrawSingleBrickTask>();
+		task_list.push_back(std::move(task));
+	}
+
+	//effects
+	bool shadow = vd->GetShadowEnable();
+	if (shadow)
+	{
+		//shadow
+		auto task_fb = std::make_unique<flvr::DrawFramebufferTask>();
+		task_list.push_back(std::move(task_fb));
+	}
+	bool outline = vd->GetOutline();
+	if (outline)
+	{
+		//outline
+		auto task_fb = std::make_unique<flvr::DrawFramebufferTask>();
+		task_list.push_back(std::move(task_fb));
+	}
+
+	//daw data buffer
+	auto task_data_buffer = std::make_unique<flvr::DrawFramebufferTask>();
+	task_list.push_back(std::move(task_data_buffer));
 }
 
 void RenderTaskBuilder::buildVolumeGroup(const std::shared_ptr<VolumeGroup>& group)
@@ -139,17 +228,38 @@ void RenderTaskBuilder::buildVolumeGroup(const std::shared_ptr<VolumeGroup>& gro
 
 void RenderTaskBuilder::buildGroupDepthMip(const std::shared_ptr<VolumeGroup>& group)
 {
+	std::vector<std::weak_ptr<VolumeData>> vd_list;
 
+	for (int i = 0; i < group->GetVolumeNum(); ++i)
+	{
+		auto vd = group->GetVolumeData(i);
+		if (vd && vd->GetDisp())
+			vd_list.push_back(vd);
+	}
+	buildDepthMip(vd_list);
 }
 
 void RenderTaskBuilder::buildGroupDepthStandard(const std::shared_ptr<VolumeGroup>& group)
 {
+	std::vector<std::weak_ptr<VolumeData>> vd_list;
 
+	for (int i = 0; i < group->GetVolumeNum(); ++i)
+	{
+		auto vd = group->GetVolumeData(i);
+		if (vd && vd->GetDisp())
+			vd_list.push_back(vd);
+	}
+	buildDepthStandard(vd_list);
 }
 
 void RenderTaskBuilder::buildGroupNonDepth(const std::shared_ptr<VolumeGroup>& group)
 {
-
+	for (int i = 0; i < group->GetVolumeNum(); ++i)
+	{
+		auto vd = group->GetVolumeData(i);
+		if (vd && vd->GetDisp())
+			buildVolumeData(vd);
+	}
 }
 
 void RenderTaskBuilder::buildDepth()
@@ -159,20 +269,19 @@ void RenderTaskBuilder::buildDepth()
 		return;
 
 	if (view->GetAnyVolumeInMip())
-		buildDepthMip();
+		buildDepthMip(view->GetVolumeList());
 	else
-		buildDepthStandard();
+		buildDepthStandard(view->GetVolumeList());
 }
 
-void RenderTaskBuilder::buildDepthMip()
+void RenderTaskBuilder::buildDepthMip(const std::vector<std::weak_ptr<VolumeData>>& vd_list)
 {
-	auto view = view_.lock();
-
-	auto& task_list = view->GetTaskList();
-	auto& vd_list = view->GetVolumeList();
 	if (vd_list.empty())
 		return;
 
+	auto view = view_.lock();
+
+	auto& task_list = view->GetTaskList();
 	auto& grid = view->GetSpatialGrid();
 	auto& box_list = grid.getBoxes();
 	if (box_list.empty())
@@ -192,15 +301,19 @@ void RenderTaskBuilder::buildDepthMip()
 			auto task = std::make_unique<flvr::DrawSingleBrickTask>();
 			task_list.push_back(std::move(task));
 		}
+	}
 
-		//effects
-		auto shading_list = view->GetVolumesWithShading();
-		if (!shading_list.empty())
+	//effects
+	auto shading_list = view->GetVolumesWithShading();
+	if (!shading_list.empty())
+	{
+		//scattering
+		auto task_fb = std::make_unique<flvr::DrawFramebufferTask>();
+		task_list.push_back(std::move(task_fb));
+
+		//shading
+		for (auto& box : box_list)
 		{
-			//scattering
-			auto task_fb = std::make_unique<flvr::DrawFramebufferTask>();
-			task_list.push_back(std::move(task_fb));
-			//shading
 			if (shading_list.size() > 1)
 			{
 				//multiple renderer
@@ -214,32 +327,35 @@ void RenderTaskBuilder::buildDepthMip()
 				task_list.push_back(std::move(task));
 			}
 		}
-		auto shadow_list = view->GetVolumesWithShadow();
-		if (!shadow_list.empty())
-		{
-			//shadow
-			auto task_fb = std::make_unique<flvr::DrawFramebufferTask>();
-			task_list.push_back(std::move(task_fb));
-		}
-		auto outline_list = view->GetVolumesWithOutline();
-		if (!outline_list.empty())
-		{
-			//shadow
-			auto task_fb = std::make_unique<flvr::DrawFramebufferTask>();
-			task_list.push_back(std::move(task_fb));
-		}
 	}
+	auto shadow_list = view->GetVolumesWithShadow();
+	if (!shadow_list.empty())
+	{
+		//shadow
+		auto task_fb = std::make_unique<flvr::DrawFramebufferTask>();
+		task_list.push_back(std::move(task_fb));
+	}
+	auto outline_list = view->GetVolumesWithOutline();
+	if (!outline_list.empty())
+	{
+		//outline
+		auto task_fb = std::make_unique<flvr::DrawFramebufferTask>();
+		task_list.push_back(std::move(task_fb));
+	}
+
+	//daw data buffer
+	auto task_data_buffer = std::make_unique<flvr::DrawFramebufferTask>();
+	task_list.push_back(std::move(task_data_buffer));
 }
 
-void RenderTaskBuilder::buildDepthStandard()
+void RenderTaskBuilder::buildDepthStandard(const std::vector<std::weak_ptr<VolumeData>>& vd_list)
 {
-	auto view = view_.lock();
-
-	auto& task_list = view->GetTaskList();
-	auto& vd_list = view->GetVolumeList();
 	if (vd_list.empty())
 		return;
 
+	auto view = view_.lock();
+
+	auto& task_list = view->GetTaskList();
 	auto& grid = view->GetSpatialGrid();
 	auto& box_list = grid.getBoxes();
 	if (box_list.empty())
@@ -260,5 +376,33 @@ void RenderTaskBuilder::buildDepthStandard()
 			task_list.push_back(std::move(task));
 		}
 	}
+
+	//effects
+	auto shading_list = view->GetVolumesWithShading();
+	if (!shading_list.empty())
+	{
+		//scattering
+		auto task_fb = std::make_unique<flvr::DrawFramebufferTask>();
+		task_list.push_back(std::move(task_fb));
+		//shading is not drawn separately
+	}
+	auto shadow_list = view->GetVolumesWithShadow();
+	if (!shadow_list.empty())
+	{
+		//shadow
+		auto task_fb = std::make_unique<flvr::DrawFramebufferTask>();
+		task_list.push_back(std::move(task_fb));
+	}
+	auto outline_list = view->GetVolumesWithOutline();
+	if (!outline_list.empty())
+	{
+		//outline
+		auto task_fb = std::make_unique<flvr::DrawFramebufferTask>();
+		task_list.push_back(std::move(task_fb));
+	}
+
+	//daw data buffer
+	auto task_data_buffer = std::make_unique<flvr::DrawFramebufferTask>();
+	task_list.push_back(std::move(task_data_buffer));
 }
 

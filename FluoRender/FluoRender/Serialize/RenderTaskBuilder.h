@@ -29,6 +29,7 @@ DEALINGS IN THE SOFTWARE.
 #define RenderTaskBuilder_h
 
 #include <ListBuilder.h>
+#include <vector>
 
 class VolumeData;
 class VolumeGroup;
@@ -48,15 +49,19 @@ public:
 
 private:
 	void buildNonDepth();
+	void buildDepth();
+
 	void buildVolumeData(const std::shared_ptr<VolumeData>& vd);
+	void buildVolumeDataMip(const std::shared_ptr<VolumeData>& vd);
+	void buildVolumeDataStandard(const std::shared_ptr<VolumeData>& vd);
+
 	void buildVolumeGroup(const std::shared_ptr<VolumeGroup>& group);
 	void buildGroupDepthMip(const std::shared_ptr<VolumeGroup>& group);
 	void buildGroupDepthStandard(const std::shared_ptr<VolumeGroup>& group);
 	void buildGroupNonDepth(const std::shared_ptr<VolumeGroup>& group);
 
-	void buildDepth();
-	void buildDepthMip();
-	void buildDepthStandard();
+	void buildDepthMip(const std::vector<std::weak_ptr<VolumeData>>& vd_list);
+	void buildDepthStandard(const std::vector<std::weak_ptr<VolumeData>>& vd_list);
 };
 
 #endif//RenderTaskBuilder_h
