@@ -33,7 +33,6 @@ DEALINGS IN THE SOFTWARE.
 #include <Size.h>
 #include <Value.hpp>
 #include <StopWatch.hpp>
-#include <SpatialGrid.h>
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
@@ -191,11 +190,6 @@ public:
 	void SetUpdateLoopRunning(bool bval = true) { m_update_loop_running = bval; }
 	bool GetUpdateLoopRunning() const { return m_update_loop_running; }
 	int GetFinishedBrickNum() const { return 0; }
-
-	//spatial grid
-	void SetSpatialGridDirty(bool bval = true) { m_spatial_grid_dirty = bval; }
-	bool GetSpatialGridDirty() { return m_spatial_grid_dirty; }
-	fluo::SpatialGrid& GetSpatialGrid() { return m_spatial_grid; }
 
 	//openxr
 	bool GetUseOpenXr() const { return m_use_openxr; }
@@ -718,10 +712,6 @@ private:
 	size_t m_current_task = 0;
 	bool m_update_loop_started = false;
 	bool m_update_loop_running = false;
-
-	//spatial grid for rendering volume data
-	bool m_spatial_grid_dirty = true;
-	fluo::SpatialGrid m_spatial_grid;
 
 	void* m_hWnd;
 	RenderViewPanel* m_render_view_panel;

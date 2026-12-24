@@ -78,6 +78,16 @@ ChannelMixMode VolumeGroup::GetChannelMixMode() const
 	return ChannelMixMode::CompositeAdd;
 }
 
+flvr::RenderMode VolumeGroup::GetRenderMode() const
+{
+	for (auto& it : m_vd_list)
+	{
+		if (it && it->GetRenderMode() == flvr::RenderMode::Mip)
+			return flvr::RenderMode::Mip;
+	}
+	return flvr::RenderMode::Standard;
+}
+
 //set gamma to all
 void VolumeGroup::SetGammaAll(const fluo::Color &gamma)
 {

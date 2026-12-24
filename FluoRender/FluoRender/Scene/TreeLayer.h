@@ -30,6 +30,7 @@ DEALINGS IN THE SOFTWARE.
 
 #include <Color.h>
 #include <ClippingBox.h>
+#include <SpatialGrid.h>
 #include <string>
 
 class TreeLayer
@@ -125,6 +126,11 @@ public:
 		return m_outline;
 	}
 
+	//spatial grid
+	virtual void SetSpatialGridDirty(bool bval = true) { m_spatial_grid_dirty = bval; }
+	virtual bool GetSpatialGridDirty() { return m_spatial_grid_dirty; }
+	virtual fluo::SpatialGrid& GetSpatialGrid() { return m_spatial_grid; }
+
 protected:
 	int type;//-1:invalid, 0:root 1: canvas, 2:volume, 3:mesh, 4:annotations, 5:group, 6:mesh group, 7:ruler, 8:traces
 	std::wstring m_name;
@@ -140,6 +146,10 @@ protected:
 	fluo::ClippingBox m_clipping_box;
 
 	bool m_outline;
+
+	//spatial grid for rendering volume data
+	bool m_spatial_grid_dirty = true;
+	fluo::SpatialGrid m_spatial_grid;
 };
 
 #endif//_TREE_LAYER_H

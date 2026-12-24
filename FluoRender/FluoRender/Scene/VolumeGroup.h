@@ -116,6 +116,9 @@ public:
 	void SetChannelMixMode(ChannelMixMode mode);
 	ChannelMixMode GetChannelMixMode() const;
 
+	//MIP & normal modes
+	flvr::RenderMode GetRenderMode() const;
+
 	//set gamma to all
 	void SetGammaAll(const fluo::Color &gamma);
 	//set brightness to all

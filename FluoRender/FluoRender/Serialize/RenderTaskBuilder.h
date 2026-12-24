@@ -30,6 +30,8 @@ DEALINGS IN THE SOFTWARE.
 
 #include <ListBuilder.h>
 
+class VolumeData;
+class VolumeGroup;
 class RenderTaskBuilder : public ListBuilder
 {
 public:
@@ -45,8 +47,12 @@ public:
 	}
 
 private:
-	void buildLayered();
-
+	void buildNonDepth();
+	void buildVolumeData(const std::shared_ptr<VolumeData>& vd);
+	void buildVolumeGroup(const std::shared_ptr<VolumeGroup>& group);
+	void buildGroupDepthMip(const std::shared_ptr<VolumeGroup>& group);
+	void buildGroupDepthStandard(const std::shared_ptr<VolumeGroup>& group);
+	void buildGroupNonDepth(const std::shared_ptr<VolumeGroup>& group);
 
 	void buildDepth();
 	void buildDepthMip();
