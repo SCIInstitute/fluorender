@@ -33,6 +33,7 @@ DEALINGS IN THE SOFTWARE.
 
 namespace flvr
 {
+	class VolShaderConfig;
 	class DrawSingleBrickTask : public RenderTask
 	{
 	public:
@@ -40,9 +41,20 @@ namespace flvr
 		virtual void execute() override;
 
 		void setBrick(const std::shared_ptr<DataBrick>& brick) { brick_ = brick; }
+		std::shared_ptr<DataBrick> getBrick() const { return brick_.lock(); }
+
+		void setVolShaderConfig(const std::shared_ptr<VolShaderConfig>& config)
+		{
+			shader_config_ = config;
+		}
+		std::shared_ptr<const VolShaderConfig> getVolShaderConfig() const
+		{
+			return shader_config_;
+		}
 
 	private:
 		std::weak_ptr<flvr::DataBrick> brick_;
+		std::shared_ptr<const VolShaderConfig> shader_config_;
 	};
 }
 #endif//DrawSingleBrickTask_h

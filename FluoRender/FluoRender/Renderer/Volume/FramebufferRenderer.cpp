@@ -26,35 +26,13 @@ FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 */
 
-#ifndef MultiChannelComposer_h
-#define MultiChannelComposer_h
+#include <FramebufferRenderer.h>
+#include <RenderView.h>
+#include <DrawFramebufferTask.h>
 
-#include "SliceComposer.h"
+using namespace flrd;
 
-namespace flvr
+void FramebufferRenderer::render()
 {
-	class MultiChannelComposer :
-		public SliceComposer
-	{
-	public:
-		void set_volumes(
-			const std::vector<
-			std::shared_ptr<VolumePyramid>>&volumes);
 
-		void set_slices(
-			const SliceGeometry* slices);
-
-		virtual void build_batches(
-			std::vector<SliceRenderBatch>& batches)
-			override;
-
-	private:
-		std::vector<
-			std::shared_ptr<VolumePyramid>>
-			volumes_;
-
-		const SliceGeometry* slices_ = nullptr;
-	};
 }
-
-#endif

@@ -26,32 +26,44 @@ FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 */
 
-#ifndef SingleChannelComposer_h
-#define SingleChannelComposer_h
+#ifndef MultipleBrickRenderer_h
+#define MultipleBrickRenderer_h
 
-#include "SliceComposer.h"
+#include <BaseRenderer.h>
+#include <memory>
 
+class RenderView;
 namespace flvr
 {
-	class SingleChannelComposer :
-		public SliceComposer
+	class DrawMultipleBricksTask;
+}
+namespace flrd
+{
+	struct MultipleBrickContext : public RenderContext
+	{
+		std::weak_ptr<RenderView> view;
+		flvr::DrawMultipleBricksTask* task;
+	};
+
+	class MultipleBrickRenderer : public BaseRenderer
 	{
 	public:
-		void set_volume(
-			const std::shared_ptr<VolumePyramid>& volume);
-
-		void set_slices(
-			const SliceGeometry* slices);
-
-		virtual void build_batches(
-			std::vector<SliceRenderBatch>& batches)
-			override;
+		MultipleBrickRenderer() {}
+		void setContext(const std::shared_ptr<RenderContext>& settings) override {
+			context_ = std::dynamic_pointer_cast<MultipleBrickContext>(settings);
+		}
+		std::shared_ptr<RenderContext> getContext() override
+		{
+			return context_;
+		}
+		void render() override;
+		std::string type() const override
+		{
+			return "MultipleBrickRenderer";
+		}
 
 	private:
-		std::shared_ptr<VolumePyramid> volume_;
-
-		const SliceGeometry* slices_ = nullptr;
+		std::shared_ptr<MultipleBrickContext> context_;
 	};
 }
-
-#endif
+#endif//MultipleBrickRenderer_h

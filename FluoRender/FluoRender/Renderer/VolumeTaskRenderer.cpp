@@ -37,6 +37,11 @@ DEALINGS IN THE SOFTWARE.
 #include <DrawMultipleBricksShadingTask.h>
 #include <DrawFramebufferTask.h>
 #include <RendererFactory.h>
+#include <SingleBrickRenderer.h>
+#include <SingleBrickShadingRenderer.h>
+#include <MultipleBrickRenderer.h>
+#include <MultipleBrickShadingRenderer.h>
+#include <FramebufferRenderer.h>
 
 using namespace flrd;
 
@@ -114,10 +119,10 @@ void VolumeTaskRenderer::drawMultipleBricks(flvr::DrawMultipleBricksTask* task)
 {
 	auto view = context_->view.lock();
 	auto base = glbin_renderer_factory.getOrCreate(gstMultipleBricksRenderer);
-	auto renderer = std::dynamic_pointer_cast<flrd::MultipleBricksRenderer>(base);
+	auto renderer = std::dynamic_pointer_cast<flrd::MultipleBrickRenderer>(base);
 	if (renderer)
 	{
-		auto context = std::dynamic_pointer_cast<flrd::MultipleBricksContext>(renderer->getContext());
+		auto context = std::dynamic_pointer_cast<flrd::MultipleBrickContext>(renderer->getContext());
 		if (context)
 		{
 			context->view = view;
@@ -131,10 +136,10 @@ void VolumeTaskRenderer::drawMultipleBricksShading(flvr::DrawMultipleBricksShadi
 {
 	auto view = context_->view.lock();
 	auto base = glbin_renderer_factory.getOrCreate(gstMultipleBricksShadingRenderer);
-	auto renderer = std::dynamic_pointer_cast<flrd::MultipleBricksShadingRenderer>(base);
+	auto renderer = std::dynamic_pointer_cast<flrd::MultipleBrickShadingRenderer>(base);
 	if (renderer)
 	{
-		auto context = std::dynamic_pointer_cast<flrd::MultipleBricksShadingContext>(renderer->getContext());
+		auto context = std::dynamic_pointer_cast<flrd::MultipleBrickShadingContext>(renderer->getContext());
 		if (context)
 		{
 			context->view = view;

@@ -26,21 +26,13 @@ FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 */
 
-#ifndef SliceComposer_h
-#define SliceComposer_h
+#include <MultipleBrickRenderer.h>
+#include <RenderView.h>
+#include <DrawMultipleBricksTask.h>
 
-#include "SliceRenderTypes.h"
+using namespace flrd;
 
-namespace flvr
+void MultipleBrickRenderer::render()
 {
-	class SliceComposer
-	{
-	public:
-		virtual ~SliceComposer() = default;
 
-		virtual void build_batches(
-			std::vector<SliceRenderBatch>& batches) = 0;
-	};
 }
-
-#endif
