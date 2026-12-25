@@ -150,6 +150,11 @@ DEALINGS IN THE SOFTWARE.
 #define gstAnnotRenderer "annot renderer"
 #define gstCompBoxRenderer "comp box renderer"
 #define gstTrackRenderer "track renderer"
+#define gstSingleBrickRenderer "single brick renderer"
+#define gstSingleBrickShadingRenderer "single brick shading renderer"
+#define gstMultipleBricksRenderer "multiple bricks renderer"
+#define gstMultipleBricksShadingRenderer "multiple bricks shading renderer"
+#define gstFramebufferRenderer "framebuffer renderer"
 
 //root
 #define gstRoot "Scene Graph"

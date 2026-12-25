@@ -41,10 +41,7 @@ namespace flvr
 		DrawSingleBrickShading,
 		DrawMultipleBricks,
 		DrawMultipleBricksShading,
-		DrawFramebuffer,
-		CompositeBricks,
-		CompositeVolume,
-		DrawMesh
+		DrawFramebuffer
 	};
 
 	class RenderTask

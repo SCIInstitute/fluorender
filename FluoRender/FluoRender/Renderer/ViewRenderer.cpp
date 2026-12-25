@@ -1656,16 +1656,27 @@ void ViewRenderer::DrawDataFramebuffer()
 //peel==true -- depth peeling
 void ViewRenderer::DrawVolumeTasks(int peel)
 {
-	auto base = glbin_renderer_factory.getOrCreate(gstVolumeTaskRenderer);
-	auto renderer = std::dynamic_pointer_cast<flrd::VolumeTaskRenderer>(base);
-	if (renderer)
+	auto view = view_.lock();
+	
+	auto& task_list = view->GetTaskList();
+	size_t current_task = view->GetCurrentTask();
+	size_t task_i = current_task;
+
+	for (task_i = current_task; task_i < task_list.size(); ++task_i)
 	{
-		auto context = std::dynamic_pointer_cast<flrd::VolumeTaskContext>(renderer->getContext());
-		if (context)
+		view->SetCurrentTask(task_i);
+
+		auto base = glbin_renderer_factory.getOrCreate(gstVolumeTaskRenderer);
+		auto renderer = std::dynamic_pointer_cast<flrd::VolumeTaskRenderer>(base);
+		if (renderer)
 		{
-			context->view = view_.lock();
+			auto context = std::dynamic_pointer_cast<flrd::VolumeTaskContext>(renderer->getContext());
+			if (context)
+			{
+				context->view = view;
+			}
+			renderer->render();
 		}
-		renderer->render();
 	}
 }
 

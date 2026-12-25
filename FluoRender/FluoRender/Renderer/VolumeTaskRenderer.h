@@ -33,6 +33,14 @@ DEALINGS IN THE SOFTWARE.
 #include <memory>
 
 class RenderView;
+namespace flvr
+{
+	class DrawSingleBrickTask;
+	class DrawSingleBrickShadingTask;
+	class DrawMultipleBricksTask;
+	class DrawMultipleBricksShadingTask;
+	class DrawFramebufferTask;
+}
 namespace flrd
 {
 	struct VolumeTaskContext : public RenderContext
@@ -59,6 +67,13 @@ namespace flrd
 
 	private:
 		std::shared_ptr<VolumeTaskContext> context_;
+
+	private:
+		void drawSingleBrick(flvr::DrawSingleBrickTask* task);
+		void drawSingleBrickShading(flvr::DrawSingleBrickShadingTask* task);
+		void drawMultipleBricks(flvr::DrawMultipleBricksTask* task);
+		void drawMultipleBricksShading(flvr::DrawMultipleBricksShadingTask* task);
+		void drawFramebuffer(flvr::DrawFramebufferTask* task);
 	};
 }
 #endif//VolumeTaskRenderer_h
