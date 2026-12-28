@@ -129,7 +129,7 @@ public:
 	//spatial grid
 	virtual void SetSpatialGridDirty(bool bval = true) { m_spatial_grid_dirty = bval; }
 	virtual bool GetSpatialGridDirty() { return m_spatial_grid_dirty; }
-	virtual fluo::SpatialGrid& GetSpatialGrid() { return m_spatial_grid; }
+	virtual std::shared_ptr<fluo::SpatialGrid>& GetSpatialGrid() { return m_spatial_grid; }
 
 protected:
 	int type;//-1:invalid, 0:root 1: canvas, 2:volume, 3:mesh, 4:annotations, 5:group, 6:mesh group, 7:ruler, 8:traces
@@ -149,7 +149,7 @@ protected:
 
 	//spatial grid for rendering volume data
 	bool m_spatial_grid_dirty = true;
-	fluo::SpatialGrid m_spatial_grid;
+	std::shared_ptr<fluo::SpatialGrid> m_spatial_grid;
 };
 
 #endif//_TREE_LAYER_H

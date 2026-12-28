@@ -62,13 +62,13 @@ namespace fluo
 		return (o_ != r.o_) || (d_ != r.d_);
 	}
 
-	Point Ray::parameter(double t)
+	Point Ray::parameter(double t) const
 	{
 		return o_ + d_*t;
 	}
 
 	bool
-		Ray::planeIntersectParameter(Vector& N, Point& P, double& t)
+		Ray::planeIntersectParameter(Vector& N, Point& P, double& t) const
 	{
 		//! Computes the ray parameter t at which the ray R will
 
@@ -92,7 +92,7 @@ namespace fluo
 	}
 
 	//distance of a point to the ray
-	double Ray::distance(const Point& p)
+	double Ray::distance(const Point& p) const
 	{
 		Vector v1 = p - o_;
 		Vector v2 = Dot(v1, d_) * d_;
@@ -100,7 +100,7 @@ namespace fluo
 	}
 
 	//length of a point projected on the ray
-	double Ray::length(const Point& p)
+	double Ray::length(const Point& p) const
 	{
 		return Dot(p - o_, d_);
 	}

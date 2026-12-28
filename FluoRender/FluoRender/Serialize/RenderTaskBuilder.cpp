@@ -118,14 +118,18 @@ void RenderTaskBuilder::buildVolumeDataMip(const std::shared_ptr<VolumeData>& vd
 	task_list.push_back(std::move(task_final_buffer));
 
 	auto& grid = vd->GetSpatialGrid();
-	auto& box_list = grid.getBoxes();
+	auto& box_list = grid->getBoxes();
 	if (box_list.empty())
 		return;
 
+	size_t i = 0;
 	for (auto& box : box_list)
 	{
 		auto task = std::make_unique<flvr::DrawSingleBrickTask>();
+		task->setVolumeData(vd);
+		task->setBrickBoxIndex(i);
 		task_list.push_back(std::move(task));
+		++i;
 	}
 
 	//effects
@@ -175,14 +179,18 @@ void RenderTaskBuilder::buildVolumeDataStandard(const std::shared_ptr<VolumeData
 	task_list.push_back(std::move(task_final_buffer));
 
 	auto& grid = vd->GetSpatialGrid();
-	auto& box_list = grid.getBoxes();
+	auto& box_list = grid->getBoxes();
 	if (box_list.empty())
 		return;
 
+	size_t i = 0;
 	for (auto& box : box_list)
 	{
 		auto task = std::make_unique<flvr::DrawSingleBrickTask>();
+		task->setVolumeData(vd);
+		task->setBrickBoxIndex(i);
 		task_list.push_back(std::move(task));
+		++i;
 	}
 
 	//effects
@@ -283,10 +291,11 @@ void RenderTaskBuilder::buildDepthMip(const std::vector<std::weak_ptr<VolumeData
 
 	auto& task_list = view->GetTaskList();
 	auto& grid = view->GetSpatialGrid();
-	auto& box_list = grid.getBoxes();
+	auto& box_list = grid->getBoxes();
 	if (box_list.empty())
 		return;
 
+	size_t i = 0;
 	for (auto& box : box_list)
 	{
 		if (vd_list.size() > 1)
@@ -299,7 +308,10 @@ void RenderTaskBuilder::buildDepthMip(const std::vector<std::weak_ptr<VolumeData
 		{
 			//single renderer
 			auto task = std::make_unique<flvr::DrawSingleBrickTask>();
+			task->setVolumeData(vd_list[i].lock());
+			task->setBrickBoxIndex(i);
 			task_list.push_back(std::move(task));
+			++i;
 		}
 	}
 
@@ -357,10 +369,11 @@ void RenderTaskBuilder::buildDepthStandard(const std::vector<std::weak_ptr<Volum
 
 	auto& task_list = view->GetTaskList();
 	auto& grid = view->GetSpatialGrid();
-	auto& box_list = grid.getBoxes();
+	auto& box_list = grid->getBoxes();
 	if (box_list.empty())
 		return;
 
+	size_t i = 0;
 	for (auto& box : box_list)
 	{
 		if (vd_list.size() > 1)
@@ -373,7 +386,10 @@ void RenderTaskBuilder::buildDepthStandard(const std::vector<std::weak_ptr<Volum
 		{
 			//single renderer
 			auto task = std::make_unique<flvr::DrawSingleBrickTask>();
+			task->setVolumeData(vd_list[i].lock());
+			task->setBrickBoxIndex(i);
 			task_list.push_back(std::move(task));
+			++i;
 		}
 	}
 

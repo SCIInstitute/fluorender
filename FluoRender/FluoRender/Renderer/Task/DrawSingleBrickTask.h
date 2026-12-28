@@ -30,7 +30,10 @@ DEALINGS IN THE SOFTWARE.
 #define DrawSingleBrickTask_h
 
 #include <RenderTask.h>
+#include <SpatialBox.h>
+#include <memory>
 
+class VolumeData;
 namespace flvr
 {
 	class VolShaderConfig;
@@ -40,8 +43,11 @@ namespace flvr
 		DrawSingleBrickTask() : RenderTask(RenderTaskType::DrawSingleBrick) {}
 		virtual void execute() override;
 
-		void setBrick(const std::shared_ptr<DataBrick>& brick) { brick_ = brick; }
-		std::shared_ptr<DataBrick> getBrick() const { return brick_.lock(); }
+		void setVolumeData(const std::shared_ptr<VolumeData>& vd) { volume_ = vd; }
+		std::shared_ptr<VolumeData> getVolumeData() const { return volume_.lock(); }
+
+		void setBrickBoxIndex(size_t i) { brick_box_index_ = i; }
+		size_t getBrickBoxIndex() const { return brick_box_index_; }
 
 		void setVolShaderConfig(const std::shared_ptr<VolShaderConfig>& config)
 		{
@@ -53,7 +59,8 @@ namespace flvr
 		}
 
 	private:
-		std::weak_ptr<flvr::DataBrick> brick_;
+		std::weak_ptr<VolumeData> volume_;
+		size_t brick_box_index_;
 		std::shared_ptr<const VolShaderConfig> shader_config_;
 	};
 }

@@ -28,4 +28,9 @@ DEALINGS IN THE SOFTWARE.
 
 #include <SliceRenderer.h>
 
-using namespace flvr;
+using namespace flrd;
+
+void SliceRenderer::render()
+{
+
+}

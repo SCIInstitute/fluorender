@@ -29,29 +29,58 @@ DEALINGS IN THE SOFTWARE.
 #ifndef SliceGenerator_h
 #define SliceGenerator_h
 
+#include <BaseRenderer.h>
+#include <SpatialGrid.h>
+#include <Ray.h>
+#include <memory>
 #include <vector>
 
-namespace flvr
+namespace flrd
 {
-	class Brick;
-
-	struct SliceGeometry
+	struct SliceGenContext : public RenderContext
 	{
-		std::vector<float> vertices;
-
-		std::vector<uint32_t> indices;
-
-		std::vector<uint32_t> polygon_sizes;
+		std::shared_ptr<fluo::SpatialGrid> grid;
+		size_t box_index = 0;
 	};
 
-	class SliceGenerator
+	class SliceGenerator : public BaseRenderer
 	{
 	public:
-		bool generate(
-			const Brick& brick,
-			const fluo::Ray& view,
-			double sample_rate,
-			SliceGeometry& geometry);
+		SliceGenerator() {}
+		void setContext(const std::shared_ptr<RenderContext>& settings) override {
+			context_ = std::dynamic_pointer_cast<SliceGenContext>(settings);
+		}
+		std::shared_ptr<RenderContext> getContext() override
+		{
+			return context_;
+		}
+		void render() override;
+		std::string type() const override
+		{
+			return "SliceGenerator";
+		}
+
+	private:
+		std::shared_ptr<SliceGenContext> context_;
+
+	private:
+		void compute_polygons(
+			const fluo::SpatialBox& box,
+			const fluo::Ray& ray,
+			double dt,
+			std::vector<float>& vertex,
+			std::vector<uint32_t>& index,
+			std::vector<uint32_t>& size,
+			bool bricks = false);
+		void compute_polygons(
+			const fluo::SpatialBox& box,
+			const fluo::Ray& ray,
+			double tmin,
+			double tmax,
+			double dt,
+			std::vector<float>& vertex,
+			std::vector<uint32_t>& index,
+			std::vector<uint32_t>& size);
 	};
 }
 

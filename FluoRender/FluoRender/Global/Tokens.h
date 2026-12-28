@@ -155,6 +155,8 @@ DEALINGS IN THE SOFTWARE.
 #define gstMultipleBricksRenderer "multiple bricks renderer"
 #define gstMultipleBricksShadingRenderer "multiple bricks shading renderer"
 #define gstFramebufferRenderer "framebuffer renderer"
+#define gstSliceGenerator "slice generator"
+#define gstSliceRenderer "slice renderer"
 
 //root
 #define gstRoot "Scene Graph"

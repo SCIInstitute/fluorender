@@ -30,9 +30,23 @@ DEALINGS IN THE SOFTWARE.
 
 #include <SpatialBox.h>
 #include <Transform.h>
+#include <Ray.h>
 
 namespace fluo
 {
+	struct SliceParams
+	{
+		Ray view_ray; //View ray in grid physical coordinates
+		double spacing = 1.0;
+		double offset = 0.0;
+	};
+	struct SliceGeometry
+	{
+		std::vector<float> vertices;
+		std::vector<uint32_t> indices;
+		std::vector<uint32_t> polygon_sizes;
+	};
+
 	class SpatialGrid
 	{
 	public:
@@ -46,9 +60,35 @@ namespace fluo
 			return boxes_;
 		}
 
+		const SliceParams& getSliceParams() const noexcept
+		{
+			return slice_params_;
+		}
+
+		void setSliceGeometry(
+			size_t index,
+			std::shared_ptr<const SliceGeometry> geometry)
+		{
+			if (index >= slice_geometry_.size())
+				throw std::out_of_range("Invalid slice geometry index");
+
+			slice_geometry_[index] = std::move(geometry);
+		}
+
+		std::shared_ptr<const SliceGeometry> getSliceGeometry(
+			size_t index) const
+		{
+			if (index >= slice_geometry_.size())
+				return nullptr;
+
+			return slice_geometry_[index];
+		}
+
 	private:
 		Transform transform_; // Physical to world
 		std::vector<SpatialBox> boxes_;
+		std::vector<std::shared_ptr<const SliceGeometry>> slice_geometry_;
+		SliceParams slice_params_;
 	};
 }
 #endif//SpatialGrid_h

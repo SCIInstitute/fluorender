@@ -55,13 +55,13 @@ namespace fluo
 		bool operator!=(const Ray&) const;
 
 		//! Return data
-		Point origin() { return o_; }
-		Vector direction() { return d_; }
+		Point origin() const { return o_; }
+		Vector direction() const { return d_; }
 
 		/*!
 		  Returns the Point at parameter t, but does not pre-normalize d
 		 */
-		Point parameter(double t);
+		Point parameter(double t) const;
 
 		/*!
 		  Computes the ray parameter t at which the ray will
@@ -71,13 +71,13 @@ namespace fluo
 		  false if the vector is parallel to the plane.
 		 */
 		bool planeIntersectParameter(Vector& N, Point& P,
-			double& t);
+			double& t) const;
 
 		//distance of a point to the ray
-		double distance(const Point& p);
+		double distance(const Point& p) const;
 
 		//length of a point projected on the ray
-		double length(const Point& p);
+		double length(const Point& p) const;
 
 		//! Modifiers
 		void normalize(); //! normalizes the direction vector d
