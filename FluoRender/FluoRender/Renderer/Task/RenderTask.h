@@ -33,7 +33,6 @@ DEALINGS IN THE SOFTWARE.
 
 namespace flvr
 {
-	class DataBrick;
 	enum class RenderTaskType : int
 	{
 		None = 0,
@@ -41,7 +40,8 @@ namespace flvr
 		DrawSingleBrickShading,
 		DrawMultipleBricks,
 		DrawMultipleBricksShading,
-		DrawFramebuffer
+		DrawFramebuffer,
+		ConfigFramebuffer,
 	};
 
 	class RenderTask
@@ -53,6 +53,21 @@ namespace flvr
 		virtual void execute() = 0;
 
 		RenderTaskType getType() const { return type; }
+
+		bool IsRenderWork()
+		{
+			switch (type)
+			{
+			case RenderTaskType::DrawSingleBrick:
+			case RenderTaskType::DrawSingleBrickShading:
+			case RenderTaskType::DrawMultipleBricks:
+			case RenderTaskType::DrawMultipleBricksShading:
+				return true;
+
+			default:
+				return false;
+			}
+		}
 
 	protected:
 		RenderTaskType type;

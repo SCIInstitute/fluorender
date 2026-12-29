@@ -27,6 +27,7 @@ DEALINGS IN THE SOFTWARE.
 */
 
 #include <RenderTaskBuilder.h>
+#include <Global.h>
 #include <RenderView.h>
 #include <VolumeData.h>
 #include <VolumeGroup.h>
@@ -36,7 +37,9 @@ DEALINGS IN THE SOFTWARE.
 #include <DrawFramebufferTask.h>
 #include <DrawSingleBrickShadingTask.h>
 #include <DrawMultipleBricksShadingTask.h>
+#include <ConfigFramebufferTask.h>
 #include <ShaderProgram.h>
+#include <MainSettings.h>
 #include <ranges>
 
 void RenderTaskBuilder::build()
@@ -122,6 +125,10 @@ void RenderTaskBuilder::buildVolumeDataMip(const std::shared_ptr<VolumeData>& vd
 	if (box_list.empty())
 		return;
 
+	//set up volume buffer
+	auto task_config_buffer = std::make_unique<flvr::ConfigFramebufferTask>();
+	task_list.push_back(std::move(task_config_buffer));
+
 	size_t i = 0;
 	for (auto& box : box_list)
 	{
@@ -131,6 +138,20 @@ void RenderTaskBuilder::buildVolumeDataMip(const std::shared_ptr<VolumeData>& vd
 		task_list.push_back(std::move(task));
 		++i;
 	}
+
+	//filter
+	bool apply_filter = vd->GetNR() &&
+		vd->GetRenderMode() != flvr::RenderMode::Overlay &&
+		glbin_settings.m_hologram_mode == 0;
+	if (apply_filter)
+	{
+		auto task_filter = std::make_unique<flvr::DrawFramebufferTask>();
+		task_list.push_back(std::move(task_filter));
+	}
+
+	//draw blend buffer
+	auto task_blend = std::make_unique<flvr::DrawFramebufferTask>();
+	task_list.push_back(std::move(task_blend));
 
 	//effects
 	bool shading = vd->GetShadingEnable();
@@ -183,6 +204,10 @@ void RenderTaskBuilder::buildVolumeDataStandard(const std::shared_ptr<VolumeData
 	if (box_list.empty())
 		return;
 
+	//set up volume buffer
+	auto task_config_buffer = std::make_unique<flvr::ConfigFramebufferTask>();
+	task_list.push_back(std::move(task_config_buffer));
+
 	size_t i = 0;
 	for (auto& box : box_list)
 	{
@@ -192,6 +217,20 @@ void RenderTaskBuilder::buildVolumeDataStandard(const std::shared_ptr<VolumeData
 		task_list.push_back(std::move(task));
 		++i;
 	}
+
+	//filter
+	bool apply_filter = vd->GetNR() &&
+		vd->GetRenderMode() != flvr::RenderMode::Overlay &&
+		glbin_settings.m_hologram_mode == 0;
+	if (apply_filter)
+	{
+		auto task_filter = std::make_unique<flvr::DrawFramebufferTask>();
+		task_list.push_back(std::move(task_filter));
+	}
+
+	//draw blend buffer
+	auto task_blend = std::make_unique<flvr::DrawFramebufferTask>();
+	task_list.push_back(std::move(task_blend));
 
 	//effects
 	bool shadow = vd->GetShadowEnable();
