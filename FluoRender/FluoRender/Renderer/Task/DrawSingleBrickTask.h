@@ -53,15 +53,15 @@ namespace flvr
 		{
 			shader_config_ = config;
 		}
-		std::shared_ptr<const VolShaderConfig> getVolShaderConfig() const
+		std::shared_ptr<VolShaderConfig> getVolShaderConfig() const
 		{
 			return shader_config_;
 		}
 
 	private:
 		std::weak_ptr<VolumeData> volume_;
-		size_t brick_box_index_;
-		std::shared_ptr<const VolShaderConfig> shader_config_;
+		size_t brick_box_index_ = 0;
+		std::shared_ptr<VolShaderConfig> shader_config_;
 	};
 }
 #endif//DrawSingleBrickTask_h

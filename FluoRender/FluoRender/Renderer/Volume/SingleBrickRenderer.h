@@ -70,6 +70,7 @@ namespace flrd
 		std::shared_ptr<const flvr::VolShaderConfig> shader_config_;
 
 	private:
+		void setupShader();
 		void setupSharedUniforms(const flvr::VolShaderConfig& config);
 		void setupBrickUniforms(const flvr::DrawSingleBrickTask& task);
 	};

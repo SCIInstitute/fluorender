@@ -44,6 +44,21 @@ namespace flvr
 		// Shader program selected during task construction.
 		std::shared_ptr<ShaderProgram> shader;
 
+		//switches
+		bool shading_enabled = false;
+		bool fog_enabled = false;
+		int depth_peel_level = 0;
+		bool gradient_enabled = false;
+		bool has_mask = false;
+		bool has_label = false;
+		ColorMode main_color_mode = ColorMode::SingleColor;
+		ColorMode mask_color_mode = ColorMode::SingleColor;
+		RenderMode render_mode = RenderMode::Standard;
+		int colormap_type = 0;
+		ColormapProj colormap_proj = ColormapProj::Normal;
+		bool solid = false;
+		bool depth = false;
+
 		// Lighting and shading
 		fluo::Vector4f light;             // Local param 0
 		fluo::Vector4f shading;           // Local param 1

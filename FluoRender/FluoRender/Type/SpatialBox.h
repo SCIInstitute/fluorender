@@ -70,18 +70,11 @@ namespace fluo
 			return edge_[i];
 		}
 
-		const fluo::Ray& getTexEdge(size_t i) const
-		{
-			return tex_edge_[i];
-		}
-
 	private:
 		Point center_;
 		Vector size_;
 		//! bbox edges
 		fluo::Ray edge_[12];
-		//! tbox edges
-		fluo::Ray tex_edge_[12];
 
 	private:
 		/* The cube is numbered in the following way

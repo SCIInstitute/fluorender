@@ -130,7 +130,7 @@ void SliceGenerator::compute_polygons(
 	if (dt <= 0.0)
 		return;
 
-	fluo::Vector vv[12], tt[12]; // temp storage for vertices and texcoords
+	fluo::Vector vv[12]; // temp storage for vertices and texcoords
 
 	uint32_t degree = 0;
 
@@ -176,8 +176,8 @@ void SliceGenerator::compute_polygons(
 				fluo::Point p;
 				p = box.getEdge(j).parameter(u);
 				vv[degree] = (fluo::Vector)p;
-				p = box.getTexEdge(j).parameter(u);
-				tt[degree] = (fluo::Vector)p;
+				//p = box.getTexEdge(j).parameter(u);
+				//tt[degree] = (fluo::Vector)p;
 				degree++;
 			}
 		}
@@ -187,12 +187,12 @@ void SliceGenerator::compute_polygons(
 		uint32_t idx[6];
 		if (sorted) {
 			// compute centroids
-			fluo::Vector vc(0.0, 0.0, 0.0), tc(0.0, 0.0, 0.0);
+			fluo::Vector vc(0.0, 0.0, 0.0);// , tc(0.0, 0.0, 0.0);
 			for (size_t j = 0; j < degree; j++)
 			{
-				vc += vv[j]; tc += tt[j];
+				vc += vv[j]; //tc += tt[j];
 			}
-			vc /= (double)degree; tc /= (double)degree;
+			vc /= (double)degree; //tc /= (double)degree;
 
 			// sort vertices
 			double pa[6];
@@ -222,9 +222,9 @@ void SliceGenerator::compute_polygons(
 			vertex.push_back(static_cast<float>((sorted ? vv[idx[j]] : vv[j]).x()));
 			vertex.push_back(static_cast<float>((sorted ? vv[idx[j]] : vv[j]).y()));
 			vertex.push_back(static_cast<float>((sorted ? vv[idx[j]] : vv[j]).z()));
-			vertex.push_back(static_cast<float>((sorted ? tt[idx[j]] : tt[j]).x()));
-			vertex.push_back(static_cast<float>((sorted ? tt[idx[j]] : tt[j]).y()));
-			vertex.push_back(static_cast<float>((sorted ? tt[idx[j]] : tt[j]).z()));
+			//vertex.push_back(static_cast<float>((sorted ? tt[idx[j]] : tt[j]).x()));
+			//vertex.push_back(static_cast<float>((sorted ? tt[idx[j]] : tt[j]).y()));
+			//vertex.push_back(static_cast<float>((sorted ? tt[idx[j]] : tt[j]).z()));
 			vert_count++;
 		}
 
