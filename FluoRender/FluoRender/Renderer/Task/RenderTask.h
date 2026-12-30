@@ -36,10 +36,15 @@ namespace flvr
 	enum class RenderTaskType : int
 	{
 		None = 0,
-		DrawSingleBrick,
-		DrawSingleBrickShading,
-		DrawMultipleBricks,
-		DrawMultipleBricksShading,
+
+		BeginScope,
+		EndScope,
+
+		DrawSBox,
+		DrawSBoxShading,
+		DrawSBoxes,
+		DrawSBoxesShading,
+
 		DrawFramebuffer,
 		ConfigFramebuffer,
 	};
@@ -58,10 +63,10 @@ namespace flvr
 		{
 			switch (type)
 			{
-			case RenderTaskType::DrawSingleBrick:
-			case RenderTaskType::DrawSingleBrickShading:
-			case RenderTaskType::DrawMultipleBricks:
-			case RenderTaskType::DrawMultipleBricksShading:
+			case RenderTaskType::DrawSBox:
+			case RenderTaskType::DrawSBoxShading:
+			case RenderTaskType::DrawSBoxes:
+			case RenderTaskType::DrawSBoxesShading:
 				return true;
 
 			default:
