@@ -26,8 +26,8 @@ FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 */
 
-#ifndef MultipleBrickRenderer_h
-#define MultipleBrickRenderer_h
+#ifndef SBoxesRenderer_h
+#define SBoxesRenderer_h
 
 #include <BaseRenderer.h>
 #include <memory>
@@ -35,22 +35,22 @@ DEALINGS IN THE SOFTWARE.
 class RenderView;
 namespace flvr
 {
-	class DrawMultipleBricksTask;
+	class DrawSBoxesTask;
 }
 namespace flrd
 {
-	struct MultipleBrickContext : public RenderContext
+	struct SBoxesContext : public RenderContext
 	{
 		std::weak_ptr<RenderView> view;
-		flvr::DrawMultipleBricksTask* task;
+		flvr::DrawSBoxesTask* task;
 	};
 
-	class MultipleBrickRenderer : public BaseRenderer
+	class SBoxesRenderer : public BaseRenderer
 	{
 	public:
-		MultipleBrickRenderer() {}
+		SBoxesRenderer() {}
 		void setContext(const std::shared_ptr<RenderContext>& settings) override {
-			context_ = std::dynamic_pointer_cast<MultipleBrickContext>(settings);
+			context_ = std::dynamic_pointer_cast<SBoxesContext>(settings);
 		}
 		std::shared_ptr<RenderContext> getContext() override
 		{
@@ -59,11 +59,11 @@ namespace flrd
 		void render() override;
 		std::string type() const override
 		{
-			return "MultipleBrickRenderer";
+			return "SBoxesRenderer";
 		}
 
 	private:
-		std::shared_ptr<MultipleBrickContext> context_;
+		std::shared_ptr<SBoxesContext> context_;
 	};
 }
-#endif//MultipleBrickRenderer_h
+#endif//SBoxesRenderer_h

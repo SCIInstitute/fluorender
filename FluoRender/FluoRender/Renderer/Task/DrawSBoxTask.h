@@ -26,8 +26,8 @@ FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 */
 
-#ifndef DrawSingleBrickTask_h
-#define DrawSingleBrickTask_h
+#ifndef DrawSBoxTask_h
+#define DrawSBoxTask_h
 
 #include <RenderTask.h>
 #include <SpatialBox.h>
@@ -37,10 +37,10 @@ class VolumeData;
 namespace flvr
 {
 	class VolShaderConfig;
-	class DrawSingleBrickTask : public RenderTask
+	class DrawSBoxTask : public RenderTask
 	{
 	public:
-		DrawSingleBrickTask() : RenderTask(RenderTaskType::DrawSingleBrick) {}
+		DrawSBoxTask() : RenderTask(RenderTaskType::DrawSBox) {}
 		virtual void execute() override;
 
 		void setVolumeData(const std::shared_ptr<VolumeData>& vd) { volume_ = vd; }
@@ -64,4 +64,4 @@ namespace flvr
 		std::shared_ptr<VolShaderConfig> shader_config_;
 	};
 }
-#endif//DrawSingleBrickTask_h
+#endif//DrawSBoxTask_h

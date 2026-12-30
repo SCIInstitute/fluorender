@@ -26,13 +26,13 @@ FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 */
 
-#include <SingleBrickShadingRenderer.h>
+#include <SBoxShadingRenderer.h>
 #include <RenderView.h>
-#include <DrawSingleBrickShadingTask.h>
+#include <DrawSBoxShadingTask.h>
 
 using namespace flrd;
 
-void SingleBrickShadingRenderer::render()
+void SBoxShadingRenderer::render()
 {
 
 }

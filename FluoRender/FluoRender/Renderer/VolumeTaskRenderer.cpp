@@ -31,17 +31,23 @@ DEALINGS IN THE SOFTWARE.
 #include <Tokens.h>
 #include <RenderView.h>
 #include <RenderTask.h>
-#include <DrawSingleBrickTask.h>
-#include <DrawSingleBrickShadingTask.h>
-#include <DrawMultipleBricksTask.h>
-#include <DrawMultipleBricksShadingTask.h>
+#include <DrawSBoxTask.h>
+#include <DrawSBoxShadingTask.h>
+#include <DrawSBoxesTask.h>
+#include <DrawSBoxesShadingTask.h>
 #include <DrawFramebufferTask.h>
+#include <ConfigFramebufferTask.h>
+#include <BeginScopeTask.h>
+#include <EndScopeTask.h>
 #include <RendererFactory.h>
-#include <SingleBrickRenderer.h>
-#include <SingleBrickShadingRenderer.h>
-#include <MultipleBrickRenderer.h>
-#include <MultipleBrickShadingRenderer.h>
+#include <SBoxRenderer.h>
+#include <SBoxShadingRenderer.h>
+#include <SBoxesRenderer.h>
+#include <SBoxesShadingRenderer.h>
 #include <FramebufferRenderer.h>
+#include <FramebufferConfiger.h>
+#include <ScopeStarter.h>
+#include <ScopeFinalizer.h>
 
 using namespace flrd;
 
@@ -63,32 +69,41 @@ void VolumeTaskRenderer::render()
 
 	switch (task_type)
 	{
-	case flvr::RenderTaskType::DrawSingleBrick:
-		drawSingleBrick(dynamic_cast<flvr::DrawSingleBrickTask*>(task));
+	case flvr::RenderTaskType::BeginScope:
+		beginScope(dynamic_cast<flvr::BeginScopeTask*>(task));
 		break;
-	case flvr::RenderTaskType::DrawSingleBrickShading:
-		drawSingleBrickShading(dynamic_cast<flvr::DrawSingleBrickShadingTask*>(task));
+	case flvr::RenderTaskType::EndScope:
+		endScope(dynamic_cast<flvr::EndScopeTask*>(task));
 		break;
-	case flvr::RenderTaskType::DrawMultipleBricks:
-		drawMultipleBricks(dynamic_cast<flvr::DrawMultipleBricksTask*>(task));
+	case flvr::RenderTaskType::DrawSBox:
+		drawSBox(dynamic_cast<flvr::DrawSBoxTask*>(task));
 		break;
-	case flvr::RenderTaskType::DrawMultipleBricksShading:
-		drawMultipleBricksShading(dynamic_cast<flvr::DrawMultipleBricksShadingTask*>(task));
+	case flvr::RenderTaskType::DrawSBoxShading:
+		drawSBoxShading(dynamic_cast<flvr::DrawSBoxShadingTask*>(task));
+		break;
+	case flvr::RenderTaskType::DrawSBoxes:
+		drawSBoxes(dynamic_cast<flvr::DrawSBoxesTask*>(task));
+		break;
+	case flvr::RenderTaskType::DrawSBoxesShading:
+		drawSBoxesShading(dynamic_cast<flvr::DrawSBoxesShadingTask*>(task));
 		break;
 	case flvr::RenderTaskType::DrawFramebuffer:
 		drawFramebuffer(dynamic_cast<flvr::DrawFramebufferTask*>(task));
 		break;
+	case flvr::RenderTaskType::ConfigFramebuffer:
+		configFramebuffer(dynamic_cast<flvr::ConfigFramebufferTask*>(task));
+		break;
 	}
 }
 
-void VolumeTaskRenderer::drawSingleBrick(flvr::DrawSingleBrickTask* task)
+void VolumeTaskRenderer::drawSBox(flvr::DrawSBoxTask* task)
 {
 	auto view = context_->view.lock();
-	auto base = glbin_renderer_factory.getOrCreate(gstSingleBrickRenderer);
-	auto renderer = std::dynamic_pointer_cast<flrd::SingleBrickRenderer>(base);
+	auto base = glbin_renderer_factory.getOrCreate(gstSBoxRenderer);
+	auto renderer = std::dynamic_pointer_cast<flrd::SBoxRenderer>(base);
 	if (renderer)
 	{
-		auto context = std::dynamic_pointer_cast<flrd::SingleBrickContext>(renderer->getContext());
+		auto context = std::dynamic_pointer_cast<flrd::SBoxContext>(renderer->getContext());
 		if (context)
 		{
 			context->view = view;
@@ -98,14 +113,14 @@ void VolumeTaskRenderer::drawSingleBrick(flvr::DrawSingleBrickTask* task)
 	}
 }
 
-void VolumeTaskRenderer::drawSingleBrickShading(flvr::DrawSingleBrickShadingTask* task)
+void VolumeTaskRenderer::drawSBoxShading(flvr::DrawSBoxShadingTask* task)
 {
 	auto view = context_->view.lock();
-	auto base = glbin_renderer_factory.getOrCreate(gstSingleBrickShadingRenderer);
-	auto renderer = std::dynamic_pointer_cast<flrd::SingleBrickShadingRenderer>(base);
+	auto base = glbin_renderer_factory.getOrCreate(gstSBoxShadingRenderer);
+	auto renderer = std::dynamic_pointer_cast<flrd::SBoxShadingRenderer>(base);
 	if (renderer)
 	{
-		auto context = std::dynamic_pointer_cast<flrd::SingleBrickShadingContext>(renderer->getContext());
+		auto context = std::dynamic_pointer_cast<flrd::SBoxShadingContext>(renderer->getContext());
 		if (context)
 		{
 			context->view = view;
@@ -115,14 +130,14 @@ void VolumeTaskRenderer::drawSingleBrickShading(flvr::DrawSingleBrickShadingTask
 	}
 }
 
-void VolumeTaskRenderer::drawMultipleBricks(flvr::DrawMultipleBricksTask* task)
+void VolumeTaskRenderer::drawSBoxes(flvr::DrawSBoxesTask* task)
 {
 	auto view = context_->view.lock();
-	auto base = glbin_renderer_factory.getOrCreate(gstMultipleBricksRenderer);
-	auto renderer = std::dynamic_pointer_cast<flrd::MultipleBrickRenderer>(base);
+	auto base = glbin_renderer_factory.getOrCreate(gstSBoxesRenderer);
+	auto renderer = std::dynamic_pointer_cast<flrd::SBoxesRenderer>(base);
 	if (renderer)
 	{
-		auto context = std::dynamic_pointer_cast<flrd::MultipleBrickContext>(renderer->getContext());
+		auto context = std::dynamic_pointer_cast<flrd::SBoxesContext>(renderer->getContext());
 		if (context)
 		{
 			context->view = view;
@@ -132,14 +147,14 @@ void VolumeTaskRenderer::drawMultipleBricks(flvr::DrawMultipleBricksTask* task)
 	}
 }
 
-void VolumeTaskRenderer::drawMultipleBricksShading(flvr::DrawMultipleBricksShadingTask* task)
+void VolumeTaskRenderer::drawSBoxesShading(flvr::DrawSBoxesShadingTask* task)
 {
 	auto view = context_->view.lock();
-	auto base = glbin_renderer_factory.getOrCreate(gstMultipleBricksShadingRenderer);
-	auto renderer = std::dynamic_pointer_cast<flrd::MultipleBrickShadingRenderer>(base);
+	auto base = glbin_renderer_factory.getOrCreate(gstSBoxesShadingRenderer);
+	auto renderer = std::dynamic_pointer_cast<flrd::SBoxesShadingRenderer>(base);
 	if (renderer)
 	{
-		auto context = std::dynamic_pointer_cast<flrd::MultipleBrickShadingContext>(renderer->getContext());
+		auto context = std::dynamic_pointer_cast<flrd::SBoxesShadingContext>(renderer->getContext());
 		if (context)
 		{
 			context->view = view;
@@ -165,6 +180,58 @@ void VolumeTaskRenderer::drawFramebuffer(flvr::DrawFramebufferTask* task)
 		renderer->render();
 	}
 }
+
+void VolumeTaskRenderer::configFramebuffer(flvr::ConfigFramebufferTask* task)
+{
+	auto view = context_->view.lock();
+	auto base = glbin_renderer_factory.getOrCreate(gstFramebufferConfiger);
+	auto renderer = std::dynamic_pointer_cast<flrd::FramebufferConfiger>(base);
+	if (renderer)
+	{
+		auto context = std::dynamic_pointer_cast<flrd::ConfigFramebufferContext>(renderer->getContext());
+		if (context)
+		{
+			context->view = view;
+			context->task = task;
+		}
+		renderer->render();
+	}
+}
+
+void VolumeTaskRenderer::beginScope(flvr::BeginScopeTask* task)
+{
+	auto view = context_->view.lock();
+	auto base = glbin_renderer_factory.getOrCreate(gstScopeStarter);
+	auto renderer = std::dynamic_pointer_cast<flrd::ScopeStarter>(base);
+	if (renderer)
+	{
+		auto context = std::dynamic_pointer_cast<flrd::BeginScopeContext>(renderer->getContext());
+		if (context)
+		{
+			context->view = view;
+			context->task = task;
+		}
+		renderer->render();
+	}
+}
+
+void VolumeTaskRenderer::endScope(flvr::EndScopeTask* task)
+{
+	auto view = context_->view.lock();
+	auto base = glbin_renderer_factory.getOrCreate(gstScopeFinalizer);
+	auto renderer = std::dynamic_pointer_cast<flrd::ScopeFinalizer>(base);
+	if (renderer)
+	{
+		auto context = std::dynamic_pointer_cast<flrd::EndScopeContext>(renderer->getContext());
+		if (context)
+		{
+			context->view = view;
+			context->task = task;
+		}
+		renderer->render();
+	}
+}
+
 
 #if 0
 	int finished_bricks = 0;

@@ -39,10 +39,7 @@ namespace flvr
 		DrawFramebufferTask() : RenderTask(RenderTaskType::DrawFramebuffer) {}
 		virtual void execute() override;
 
-		void setBrick(const std::shared_ptr<DataBrick>& brick) { brick_ = brick; }
-
 	private:
-		std::weak_ptr<flvr::DataBrick> brick_;
 	};
 }
 #endif//DrawFramebufferTask_h

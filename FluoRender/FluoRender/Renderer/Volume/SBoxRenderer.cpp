@@ -26,11 +26,11 @@ FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 */
 
-#include <SingleBrickRenderer.h>
+#include <SBoxRenderer.h>
 #include <Global.h>
 #include <Tokens.h>
 #include <VolumeData.h>
-#include <DrawSingleBrickTask.h>
+#include <DrawSBoxTask.h>
 #include <VolShaderConfig.h>
 #include <ShaderProgram.h>
 #include <RendererFactory.h>
@@ -39,7 +39,7 @@ DEALINGS IN THE SOFTWARE.
 
 using namespace flrd;
 
-void SingleBrickRenderer::render()
+void SBoxRenderer::render()
 {
 	//getting code from VolumeRenderer to draw a single brick
 	//generate slices for brick
@@ -72,7 +72,7 @@ void SingleBrickRenderer::render()
 	renderer->render();
 }
 
-void SingleBrickRenderer::setupShader()
+void SBoxRenderer::setupShader()
 {
 	// Get shader configuration from task.
 	auto task = context_->task;
@@ -133,7 +133,7 @@ void SingleBrickRenderer::setupShader()
 	setupBrickUniforms(*task);
 }
 
-void SingleBrickRenderer::setupSharedUniforms(const flvr::VolShaderConfig& config)
+void SBoxRenderer::setupSharedUniforms(const flvr::VolShaderConfig& config)
 {
 	auto& shader = config.shader;
 
@@ -214,7 +214,7 @@ void SingleBrickRenderer::setupSharedUniforms(const flvr::VolShaderConfig& confi
 	shader->setLocalParamMatrix(1, glm::value_ptr(m_mv_tex_scl_mat));
 }
 
-void SingleBrickRenderer::setupBrickUniforms(const flvr::DrawSingleBrickTask& task)
+void SBoxRenderer::setupBrickUniforms(const flvr::DrawSBoxTask& task)
 {
 	auto config = task.getVolShaderConfig();
 	auto& shader = config->shader;

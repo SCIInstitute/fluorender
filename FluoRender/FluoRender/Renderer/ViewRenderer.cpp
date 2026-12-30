@@ -71,6 +71,8 @@ DEALINGS IN THE SOFTWARE.
 #include <MeshData.h>
 #include <FontGlyph.h>
 #include <TextureFormats.h>
+#include <RenderTask.h>
+#include <BeginScopeTask.h>
 
 using namespace flrd;
 
@@ -1654,29 +1656,95 @@ void ViewRenderer::DrawDataFramebuffer()
 
 //draw volumes
 //peel==true -- depth peeling
-void ViewRenderer::DrawVolumeTasks(int peel)
+void ViewRenderer::DrawVolumeTasks(
+	int peel,
+	TaskExecutionMode mode)
 {
 	auto view = view_.lock();
-	
+	if (!view)
+		return;
+
 	auto& task_list = view->GetTaskList();
-	size_t current_task = view->GetCurrentTask();
-	size_t task_i = current_task;
 
-	for (task_i = current_task; task_i < task_list.size(); ++task_i)
+	const size_t start =
+		mode == TaskExecutionMode::Replay
+		? 0
+		: view->GetCurrentTask();
+
+	std::vector<RenderScope> scope_stack;
+
+	// Reconstruct scopes preceding the starting position.
+	for (size_t i = 0; i < start && i < task_list.size(); ++i)
 	{
-		view->SetCurrentTask(task_i);
+		auto& task = task_list[i];
 
-		auto base = glbin_renderer_factory.getOrCreate(gstVolumeTaskRenderer);
-		auto renderer = std::dynamic_pointer_cast<flrd::VolumeTaskRenderer>(base);
-		if (renderer)
+		if (task->IsScopeBegin())
 		{
-			auto context = std::dynamic_pointer_cast<flrd::VolumeTaskContext>(renderer->getContext());
-			if (context)
-			{
-				context->view = view;
-			}
-			renderer->render();
+			auto* begin =
+				static_cast<flvr::BeginScopeTask*>(task.get());
+
+			scope_stack.push_back({
+				//begin->GetScope(),
+				i
+				});
 		}
+		else if (task->IsScopeEnd())
+		{
+			if (!scope_stack.empty())
+				scope_stack.pop_back();
+		}
+	}
+
+	bool interrupted = false;
+	size_t resume_task = task_list.size();
+
+	for (size_t i = start; i < task_list.size(); ++i)
+	{
+		auto& task = task_list[i];
+
+		// Process scope boundaries.
+		if (task->IsScopeBegin())
+		{
+			auto* begin =
+				static_cast<flvr::BeginScopeTask*>(task.get());
+
+			scope_stack.push_back({
+				//begin->GetScope(),
+				i
+				});
+
+			continue;
+		}
+
+		if (task->IsScopeEnd())
+		{
+			if (!scope_stack.empty())
+				scope_stack.pop_back();
+
+			continue;
+		}
+
+		// Skip rendering work after interruption.
+		if (interrupted && task->IsRenderWork())
+			continue;
+
+		// Execute the task.
+		task->execute();
+
+		// Check whether execution should pause.
+		if (!interrupted &&
+			mode != TaskExecutionMode::Replay && false)
+			//ShouldPauseRendering())
+		{
+			interrupted = true;
+			resume_task = i + 1;
+		}
+	}
+
+	if (mode != TaskExecutionMode::Replay)
+	{
+		view->SetCurrentTask(
+			interrupted ? resume_task : task_list.size());
 	}
 }
 

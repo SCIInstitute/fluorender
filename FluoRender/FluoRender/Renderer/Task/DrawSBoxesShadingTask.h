@@ -26,23 +26,20 @@ FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 */
 
-#ifndef DrawMultipleBricksShadingTask_h
-#define DrawMultipleBricksShadingTask_h
+#ifndef DrawSBoxesShadingTask_h
+#define DrawSBoxesShadingTask_h
 
 #include <RenderTask.h>
 
 namespace flvr
 {
-	class DrawMultipleBricksShadingTask : public RenderTask
+	class DrawSBoxesShadingTask : public RenderTask
 	{
 	public:
-		DrawMultipleBricksShadingTask() : RenderTask(RenderTaskType::DrawMultipleBricksShading) {}
+		DrawSBoxesShadingTask() : RenderTask(RenderTaskType::DrawSBoxesShading) {}
 		virtual void execute() override;
 
-		void setBrick(const std::shared_ptr<DataBrick>& brick) { brick_ = brick; }
-
 	private:
-		std::weak_ptr<flvr::DataBrick> brick_;
 	};
 }
-#endif//DrawMultipleBricksShadingTask_h
+#endif//DrawSBoxesShadingTask_h

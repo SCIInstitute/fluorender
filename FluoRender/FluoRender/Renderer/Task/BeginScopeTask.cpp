@@ -26,10 +26,10 @@ FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 */
 
-#include <DrawSingleBrickTask.h>
+#include <BeginScopeTask.h>
 
 using namespace flvr;
 
-void DrawSingleBrickTask::execute()
+void BeginScopeTask::execute()
 {
 }

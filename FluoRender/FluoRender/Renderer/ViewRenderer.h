@@ -41,6 +41,17 @@ namespace flvr
 }
 namespace flrd
 {
+	enum class TaskExecutionMode : int
+	{
+		Sequential,
+		Resume,
+		Replay
+	};
+	struct RenderScope
+	{
+		//RenderScopeType type = RenderScopeType::None;
+		size_t begin = 0;
+	};
 	struct ViewRenderContext : public RenderContext
 	{
 		std::weak_ptr<RenderView> view;
@@ -106,12 +117,14 @@ namespace flrd
 									//3: draw mesh after 13 and before 15 (13, 14, 15)
 									//4: draw mesh before 15 (at 14) (14, 15)
 									//5: draw mesh at 15 (15)
-		void DrawVolumeTasks(int peel = 0); //0: no dep
-										//1: draw volume befoew 15 (15)
-										//2: draw volume after 15 (14, 15)
-										//3: draw volume after 14 and before 15 (13, 14, 15)
-										//4: same as 3 (14, 15)
-										//5: same as 2 (15)
+		void DrawVolumeTasks(int peel = 0,
+			TaskExecutionMode mode = TaskExecutionMode::Sequential);
+									//0: no dep
+									//1: draw volume befoew 15 (15)
+									//2: draw volume after 15 (14, 15)
+									//3: draw volume after 14 and before 15 (13, 14, 15)
+									//4: same as 3 (14, 15)
+									//5: same as 2 (15)
 		//effect overlays
 		void DrawOverlayScatteringMesh();
 		void DrawOverlayShadowMesh(double darkenss);

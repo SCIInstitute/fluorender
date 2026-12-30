@@ -26,42 +26,20 @@ FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 */
 
-#ifndef DrawSingleBrickTask_h
-#define DrawSingleBrickTask_h
+#ifndef BeginScopeTask_h
+#define BeginScopeTask_h
 
 #include <RenderTask.h>
-#include <SpatialBox.h>
-#include <memory>
 
-class VolumeData;
 namespace flvr
 {
-	class VolShaderConfig;
-	class DrawSingleBrickTask : public RenderTask
+	class BeginScopeTask : public RenderTask
 	{
 	public:
-		DrawSingleBrickTask() : RenderTask(RenderTaskType::DrawSingleBrick) {}
+		BeginScopeTask() : RenderTask(RenderTaskType::BeginScope) {}
 		virtual void execute() override;
 
-		void setVolumeData(const std::shared_ptr<VolumeData>& vd) { volume_ = vd; }
-		std::shared_ptr<VolumeData> getVolumeData() const { return volume_.lock(); }
-
-		void setBrickBoxIndex(size_t i) { brick_box_index_ = i; }
-		size_t getBrickBoxIndex() const { return brick_box_index_; }
-
-		void setVolShaderConfig(const std::shared_ptr<VolShaderConfig>& config)
-		{
-			shader_config_ = config;
-		}
-		std::shared_ptr<VolShaderConfig> getVolShaderConfig() const
-		{
-			return shader_config_;
-		}
-
 	private:
-		std::weak_ptr<VolumeData> volume_;
-		size_t brick_box_index_ = 0;
-		std::shared_ptr<VolShaderConfig> shader_config_;
 	};
 }
-#endif//DrawSingleBrickTask_h
+#endif//BeginScopeTask_h

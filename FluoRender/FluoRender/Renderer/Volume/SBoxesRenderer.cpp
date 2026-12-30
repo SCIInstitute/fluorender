@@ -26,13 +26,13 @@ FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 */
 
-#include <MultipleBrickRenderer.h>
+#include <SBoxesRenderer.h>
 #include <RenderView.h>
-#include <DrawMultipleBricksTask.h>
+#include <DrawSBoxesTask.h>
 
 using namespace flrd;
 
-void MultipleBrickRenderer::render()
+void SBoxesRenderer::render()
 {
 
 }

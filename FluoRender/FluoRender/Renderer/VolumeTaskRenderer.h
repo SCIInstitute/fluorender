@@ -35,11 +35,14 @@ DEALINGS IN THE SOFTWARE.
 class RenderView;
 namespace flvr
 {
-	class DrawSingleBrickTask;
-	class DrawSingleBrickShadingTask;
-	class DrawMultipleBricksTask;
-	class DrawMultipleBricksShadingTask;
+	class DrawSBoxTask;
+	class DrawSBoxShadingTask;
+	class DrawSBoxesTask;
+	class DrawSBoxesShadingTask;
 	class DrawFramebufferTask;
+	class ConfigFramebufferTask;
+	class BeginScopeTask;
+	class EndScopeTask;
 }
 namespace flrd
 {
@@ -69,11 +72,14 @@ namespace flrd
 		std::shared_ptr<VolumeTaskContext> context_;
 
 	private:
-		void drawSingleBrick(flvr::DrawSingleBrickTask* task);
-		void drawSingleBrickShading(flvr::DrawSingleBrickShadingTask* task);
-		void drawMultipleBricks(flvr::DrawMultipleBricksTask* task);
-		void drawMultipleBricksShading(flvr::DrawMultipleBricksShadingTask* task);
+		void drawSBox(flvr::DrawSBoxTask* task);
+		void drawSBoxShading(flvr::DrawSBoxShadingTask* task);
+		void drawSBoxes(flvr::DrawSBoxesTask* task);
+		void drawSBoxesShading(flvr::DrawSBoxesShadingTask* task);
 		void drawFramebuffer(flvr::DrawFramebufferTask* task);
+		void configFramebuffer(flvr::ConfigFramebufferTask* task);
+		void beginScope(flvr::BeginScopeTask* task);
+		void endScope(flvr::EndScopeTask* task);
 	};
 }
 #endif//VolumeTaskRenderer_h

@@ -26,8 +26,8 @@ FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 */
 
-#ifndef SingleBrickShadingRenderer_h
-#define SingleBrickShadingRenderer_h
+#ifndef SBoxShadingRenderer_h
+#define SBoxShadingRenderer_h
 
 #include <BaseRenderer.h>
 #include <memory>
@@ -35,22 +35,22 @@ DEALINGS IN THE SOFTWARE.
 class RenderView;
 namespace flvr
 {
-	class DrawSingleBrickShadingTask;
+	class DrawSBoxShadingTask;
 }
 namespace flrd
 {
-	struct SingleBrickShadingContext : public RenderContext
+	struct SBoxShadingContext : public RenderContext
 	{
 		std::weak_ptr<RenderView> view;
-		flvr::DrawSingleBrickShadingTask* task;
+		flvr::DrawSBoxShadingTask* task;
 	};
 
-	class SingleBrickShadingRenderer : public BaseRenderer
+	class SBoxShadingRenderer : public BaseRenderer
 	{
 	public:
-		SingleBrickShadingRenderer() {}
+		SBoxShadingRenderer() {}
 		void setContext(const std::shared_ptr<RenderContext>& settings) override {
-			context_ = std::dynamic_pointer_cast<SingleBrickShadingContext>(settings);
+			context_ = std::dynamic_pointer_cast<SBoxShadingContext>(settings);
 		}
 		std::shared_ptr<RenderContext> getContext() override
 		{
@@ -59,11 +59,11 @@ namespace flrd
 		void render() override;
 		std::string type() const override
 		{
-			return "SingleBrickShadingRenderer";
+			return "SBoxShadingRenderer";
 		}
 
 	private:
-		std::shared_ptr<SingleBrickShadingContext> context_;
+		std::shared_ptr<SBoxShadingContext> context_;
 	};
 }
-#endif//SingleBrickShadingRenderer_h
+#endif//SBoxShadingRenderer_h

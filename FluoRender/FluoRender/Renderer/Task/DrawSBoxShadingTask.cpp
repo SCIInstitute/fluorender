@@ -26,10 +26,10 @@ FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 */
 
-#include <DrawSingleBrickShadingTask.h>
+#include <DrawSBoxShadingTask.h>
 
 using namespace flvr;
 
-void DrawSingleBrickShadingTask::execute()
+void DrawSBoxShadingTask::execute()
 {
 }

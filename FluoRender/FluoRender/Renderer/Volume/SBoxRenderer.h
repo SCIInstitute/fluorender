@@ -26,8 +26,8 @@ FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 */
 
-#ifndef SingleBrickRenderer_h
-#define SingleBrickRenderer_h
+#ifndef SBoxRenderer_h
+#define SBoxRenderer_h
 
 #include <BaseRenderer.h>
 #include <memory>
@@ -35,24 +35,24 @@ DEALINGS IN THE SOFTWARE.
 class RenderView;
 namespace flvr
 {
-	class DrawSingleBrickTask;
+	class DrawSBoxTask;
 	class ShaderProgram;
 	class VolShaderConfig;
 }
 namespace flrd
 {
-	struct SingleBrickContext : public RenderContext
+	struct SBoxContext : public RenderContext
 	{
 		std::weak_ptr<RenderView> view;
-		flvr::DrawSingleBrickTask* task;
+		flvr::DrawSBoxTask* task;
 	};
 
-	class SingleBrickRenderer : public BaseRenderer
+	class SBoxRenderer : public BaseRenderer
 	{
 	public:
-		SingleBrickRenderer() {}
+		SBoxRenderer() {}
 		void setContext(const std::shared_ptr<RenderContext>& settings) override {
-			context_ = std::dynamic_pointer_cast<SingleBrickContext>(settings);
+			context_ = std::dynamic_pointer_cast<SBoxContext>(settings);
 		}
 		std::shared_ptr<RenderContext> getContext() override
 		{
@@ -61,18 +61,18 @@ namespace flrd
 		void render() override;
 		std::string type() const override
 		{
-			return "SingleBrickRenderer";
+			return "SBoxRenderer";
 		}
 
 	private:
-		std::shared_ptr<SingleBrickContext> context_;
+		std::shared_ptr<SBoxContext> context_;
 		std::shared_ptr<flvr::ShaderProgram> shader_;
 		std::shared_ptr<const flvr::VolShaderConfig> shader_config_;
 
 	private:
 		void setupShader();
 		void setupSharedUniforms(const flvr::VolShaderConfig& config);
-		void setupBrickUniforms(const flvr::DrawSingleBrickTask& task);
+		void setupBrickUniforms(const flvr::DrawSBoxTask& task);
 	};
 }
-#endif//SingleBrickRenderer_h
+#endif//SBoxRenderer_h

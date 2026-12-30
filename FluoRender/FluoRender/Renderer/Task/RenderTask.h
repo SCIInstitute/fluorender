@@ -74,6 +74,22 @@ namespace flvr
 			}
 		}
 
+		bool IsScopeBegin() const
+		{
+			return type == RenderTaskType::BeginScope;
+		}
+
+		bool IsScopeEnd() const
+		{
+			return type == RenderTaskType::EndScope;
+		}
+
+		bool IsFramebufferTask() const
+		{
+			return type == RenderTaskType::DrawFramebuffer ||
+				type == RenderTaskType::ConfigFramebuffer;
+		}
+
 	protected:
 		RenderTaskType type;
 	};
