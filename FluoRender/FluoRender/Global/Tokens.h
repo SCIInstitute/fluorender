@@ -161,6 +161,7 @@ DEALINGS IN THE SOFTWARE.
 #define gstFramebufferRnderer "framebuffer renderer"
 #define gstSliceGenerator "slice generator"
 #define gstSliceRenderer "slice renderer"
+#define gstBrickLoader "brick loader"
 
 //root
 #define gstRoot "Scene Graph"

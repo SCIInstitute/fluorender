@@ -25,7 +25,7 @@
 //  FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 //  DEALINGS IN THE SOFTWARE.
 //
-
+#if 0
 #include <fl_gl.h>
 #include <VolumeRenderer.h>
 #include <Global.h>
@@ -1363,3 +1363,4 @@ void VolumeRenderer::update_mv_tex_scl_mat()
 		mvmat[3], mvmat[7], mvmat[11], mvmat[15]);
 	m_mv_tex_scl_mat = m_mv_mat * m_mv_tex_scl_mat;
 }
+#endif

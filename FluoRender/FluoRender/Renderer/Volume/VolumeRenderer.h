@@ -25,7 +25,7 @@
 //  FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 //  DEALINGS IN THE SOFTWARE.
 //  
-
+#if 0
 #ifndef VolumeRenderer_h
 #define VolumeRenderer_h
 
@@ -370,3 +370,4 @@ namespace flvr
 } // End namespace flvr
 
 #endif 
+#endif

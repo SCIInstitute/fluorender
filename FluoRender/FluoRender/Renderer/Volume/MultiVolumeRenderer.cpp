@@ -25,7 +25,7 @@
 //  FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 //  DEALINGS IN THE SOFTWARE.
 //
-
+#if 0
 #include <fl_gl.h>
 #include <MultiVolumeRenderer.h>
 #include <Global.h>
@@ -973,3 +973,4 @@ void MultiVolumeRenderer::draw_wireframe(bool adaptive, bool orthographic_p)
 	// Release shader.
 	shader->unbind();
 }
+#endif

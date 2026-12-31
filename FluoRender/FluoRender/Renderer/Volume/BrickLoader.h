@@ -29,29 +29,44 @@ DEALINGS IN THE SOFTWARE.
 #ifndef BrickLoader_h
 #define BrickLoader_h
 
+#include <BaseRenderer.h>
+#include <Texture.h>
 #include <memory>
 
-namespace flvr
+namespace flrd
 {
-	class Brick;
-	class CacheQueue;
+	struct BrickLoadContext : public RenderContext
+	{
+		bool load_data = false;
+		bool load_mask = false;
+		bool load_label = false;
+		flvr::TexFilter filter = flvr::TexFilter::Linear;
+	};
 
-	class BrickLoader
+	class BrickLoader : public BaseRenderer
 	{
 	public:
-		void set_cache_queue(
-			const std::shared_ptr<CacheQueue>& queue);
-
-		bool load(
-			const std::shared_ptr<Brick>& brick);
-
-		void unload(
-			const std::shared_ptr<Brick>& brick);
-
-		void clear();
+		BrickLoader() {}
+		void setContext(const std::shared_ptr<RenderContext>& settings) override {
+			context_ = std::dynamic_pointer_cast<BrickLoadContext>(settings);
+		}
+		std::shared_ptr<RenderContext> getContext() override
+		{
+			return context_;
+		}
+		void render() override;
+		std::string type() const override
+		{
+			return "BrickLoader";
+		}
 
 	private:
-		std::weak_ptr<CacheQueue> cache_queue_;
+		std::shared_ptr<BrickLoadContext> context_;
+
+	private:
+		void loadData();
+		void loadMask();
+		void loadLabel();
 	};
 }
 

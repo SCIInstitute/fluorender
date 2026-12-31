@@ -32,11 +32,19 @@ DEALINGS IN THE SOFTWARE.
 #include <BaseRenderer.h>
 #include <SpatialGrid.h>
 #include <memory>
+#include <vector>
 
 namespace flrd
 {
+	enum class SliceRenderMode : int
+	{
+		None = 0,
+		Filled,
+		Wireframe
+	};
 	struct SliceRenContext : public RenderContext
 	{
+		SliceRenderMode mode = SliceRenderMode::Filled;
 		std::shared_ptr<const fluo::SliceGeometry> slice_geometry;
 	};
 
@@ -59,6 +67,13 @@ namespace flrd
 
 	private:
 		std::shared_ptr<SliceRenContext> context_;
+
+	private:
+		void draw_polygons(const std::vector<float>& vertex,
+			const std::vector<uint32_t>& index);
+		void draw_polygons_wireframe(const std::vector<float>& vertex,
+			const std::vector<uint32_t>& index,
+			const std::vector<uint32_t>& size);
 	};
 
 } // namespace flrd
