@@ -417,7 +417,7 @@ void ShaderProgram::setLocalParam(int i, double x, double y, double z, double w)
 		glUniform4f(loc_vec4[i], float(x), float(y), float(z), float(w));
 }
 
-void ShaderProgram::setLocalParamMatrix(int i, float* matrix4)
+void ShaderProgram::setLocalParamMatrix(int i, const float* matrix4)
 {
 	const char* loc_strings[] = {
 		"matrix0", "matrix1", "matrix2", "matrix3",

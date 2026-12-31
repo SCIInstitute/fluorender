@@ -28,6 +28,7 @@
 #ifndef VolShaderConfig_h
 #define VolShaderConfig_h
 
+#include <ShaderProgram.h>
 #include <Vector4f.h>
 #include <Vector4i.h>
 #include <array>
@@ -60,21 +61,21 @@ namespace flvr
 		bool depth = false;
 
 		// Lighting and shading
-		fluo::Vector4f light;             // Local param 0
-		fluo::Vector4f shading;           // Local param 1
+		fluo::Vector4f lighting1;             // Local param 0
+		fluo::Vector4f lighting2;           // Local param 1
 
 		// Transfer function
-		fluo::Vector4f transfer_scale{ 0.0f };    // Local param 2
-		fluo::Vector4f transfer_offset{ 0.0f };   // Local param 3
+		fluo::Vector4f transfer1{ 0.0f };    // Local param 2
+		fluo::Vector4f transfer2{ 0.0f };   // Local param 3
 
 		// Volume spacing
 		fluo::Vector4f spacing{ 0.0f };           // Local param 5
 
 		// Colormap
-		fluo::Vector4f colormap_range{ 0.0f };    // Local param 6
+		fluo::Vector4f colormap{ 0.0f };    // Local param 6
 
-		// Depth peeling
-		fluo::Vector4f depth_peel{ 0.0f };        // Local param 7
+		// size
+		fluo::Vector4f view_size{ 0.0f };        // Local param 7
 
 		// Fog
 		fluo::Vector4f fog{ 0.0f };               // Local param 8
@@ -94,8 +95,9 @@ namespace flvr
 		fluo::Vector4f alpha{ 0.0f };             // Local param 18
 
 		// Colormap projection (local params 22-23)
-		fluo::Vector4f projection0{ 0.0f };
-		fluo::Vector4f projection1{ 0.0f };
+		fluo::Vector4f radial_center{ 0.0f };
+		fluo::Vector4f linear_plane1{ 0.0f };
+		fluo::Vector4f linear_plane2{ 0.0f };
 
 		// Time projection (unsigned integer local params 0-1)
 		std::uint32_t time_index = 0;

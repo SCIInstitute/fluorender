@@ -30,12 +30,15 @@ DEALINGS IN THE SOFTWARE.
 #include <Global.h>
 #include <Tokens.h>
 #include <VolumeData.h>
+#include <RenderView.h>
 #include <DrawSBoxTask.h>
 #include <VolShaderConfig.h>
 #include <ShaderProgram.h>
 #include <RendererFactory.h>
 #include <SliceGenerator.h>
 #include <SliceRenderer.h>
+#include <glm/glm.hpp>
+#include <glm/gtc/type_ptr.hpp>
 
 using namespace flrd;
 
@@ -135,83 +138,157 @@ void SBoxRenderer::setupShader()
 
 void SBoxRenderer::setupSharedUniforms(const flvr::VolShaderConfig& config)
 {
+	auto view = context_->view.lock();
 	auto& shader = config.shader;
 
-	//set up shading
-	//set the light
-	fluo::Vector light = view_ray.direction();
-	light.safe_normalize();
+	//lighting and shading
 	shader->setLocalParam(0,
-		light.x(), light.y(), light.z(), 0.0);
+		config.lighting1[0],
+		config.lighting1[1],
+		config.lighting1[2],
+		config.lighting1[3]);
 	shader->setLocalParam(1,
-		shading_strength_, shading_shine_,
-		glbin_settings.m_shadow_dir_x, glbin_settings.m_shadow_dir_y);
+		config.lighting2[0],
+		config.lighting2[1],
+		config.lighting2[2],
+		config.lighting2[3]);
 	//transfer function
 	shader->setLocalParam(2,
-		inv_ ? -scalar_scale_ : scalar_scale_,
-		gm_scale_, lo_thresh_, hi_thresh_);
+		config.transfer1[0],
+		config.transfer1[1],
+		config.transfer1[2],
+		config.transfer1[3]);
 	shader->setLocalParam(3,
-		1.0 / gamma3d_, lo_offset_, hi_offset_, sw_);
+		config.transfer2[0],
+		config.transfer2[1],
+		config.transfer2[2],
+		config.transfer2[3]);
 
 	//spacings
-	auto spcing = tex->get_spacing();
-	shader->setLocalParam(5, spcing.x(), spcing.y(), spcing.z(), shuffle_);
+	shader->setLocalParam(5,
+		config.spacing[0],
+		config.spacing[1],
+		config.spacing[2],
+		config.spacing[3]);
 
-	shader->setLocalParam(6, colormap_low_value_, colormap_hi_value_,
-		colormap_hi_value_ - colormap_low_value_, colormap_inv_);
-	//color
-	shader->setLocalParam(9, color_.r(), color_.g(), color_.b(), 0.0);
-	shader->setLocalParam(16, mask_color_.r(), mask_color_.g(), mask_color_.b(), mask_thresh_);
-	//gm
-	shader->setLocalParam(17, gm_low_, gm_high_, gm_max_, 0.0);
-	//alpha & luminance
-	shader->setLocalParam(18, alpha_, alpha_power_, luminance_, 0.0);
-	//fog color
-	shader->setLocalParam(19, fog_color_.r(), fog_color_.g(), fog_color_.b(), 0.0);
+	//colormap
+	shader->setLocalParam(6,
+		config.colormap[0],
+		config.colormap[1],
+		config.colormap[2],
+		config.colormap[3]);
 
-	double abcd[4];
-	if (colormap_proj_ == ColormapProj::TCoord)
-	{
-		shader->setLocalParamUInt(0, static_cast<unsigned int>(glbin_moviemaker.GetSeqCurNum()));
-		shader->setLocalParamUInt(1, static_cast<unsigned int>(glbin_moviemaker.GetSeqAllNum()));
-	}
-	else if (colormap_proj_ == ColormapProj::Radial)
-	{
-		shader->setLocalParam(22, radial_center_.x(), radial_center_.y(), radial_center_.z(), radial_radius_);
-	}
-	else if (colormap_proj_ == ColormapProj::Linear)
-	{
-		linear_p0_.get(abcd);
-		shader->setLocalParam(22, abcd[0], abcd[1], abcd[2], abcd[3]);
-		linear_p1_.get(abcd);
-		shader->setLocalParam(23, abcd[0], abcd[1], abcd[2], abcd[3]);
-	}
-
-	//setup depth peeling
-	shader->setLocalParam(7, 1.0 / double(w2), 1.0 / double(h2), 0.0, 0.0);
+	//size
+	shader->setLocalParam(7,
+		config.view_size[0],
+		config.view_size[1],
+		config.view_size[2],
+		config.view_size[3]);
 
 	//fog
-	shader->setLocalParam(8, m_fog_intensity, m_fog_start, m_fog_end, 0.0);
+	shader->setLocalParam(8,
+		config.fog[0],
+		config.fog[1],
+		config.fog[2],
+		config.fog[3]);
+
+	//color
+	shader->setLocalParam(9,
+		config.color[0],
+		config.color[1],
+		config.color[2],
+		config.color[3]);
+	shader->setLocalParam(16,
+		config.mask_color[0],
+		config.mask_color[1],
+		config.mask_color[2],
+		config.mask_color[3]);
+	//gm
+	shader->setLocalParam(17,
+		config.gradient[0],
+		config.gradient[1],
+		config.gradient[2],
+		config.gradient[3]);
+	//alpha & luminance
+	shader->setLocalParam(18,
+		config.alpha[0],
+		config.alpha[1],
+		config.alpha[2],
+		config.alpha[3]);
+	//fog color
+	shader->setLocalParam(19,
+		config.fog_color[0],
+		config.fog_color[1],
+		config.fog_color[2],
+		config.fog_color[3]);
+
+	switch (config.colormap_proj)
+	{
+	case flvr::ColormapProj::TCoord:
+		shader->setLocalParamUInt(0,
+			config.time_index);
+		shader->setLocalParamUInt(1,
+			config.time_count);
+		break;
+	case flvr::ColormapProj::Radial:
+		shader->setLocalParam(22,
+			config.radial_center[0],
+			config.radial_center[1],
+			config.radial_center[2],
+			config.radial_center[3]);
+		break;
+	case flvr::ColormapProj::Linear:
+		shader->setLocalParam(22,
+			config.linear_plane1[0],
+			config.linear_plane1[1],
+			config.linear_plane1[2],
+			config.linear_plane1[3]);
+		shader->setLocalParam(23,
+			config.linear_plane2[0],
+			config.linear_plane2[1],
+			config.linear_plane2[2],
+			config.linear_plane2[3]);
+		break;
+	}
 
 	//set clipping planes
-	auto planes = clipping_box_.GetPlanesUnit();
-	planes[0].get(abcd);
-	shader->setLocalParam(10, abcd[0], abcd[1], abcd[2], abcd[3]);
-	planes[1].get(abcd);
-	shader->setLocalParam(11, abcd[0], abcd[1], abcd[2], abcd[3]);
-	planes[2].get(abcd);
-	shader->setLocalParam(12, abcd[0], abcd[1], abcd[2], abcd[3]);
-	planes[3].get(abcd);
-	shader->setLocalParam(13, abcd[0], abcd[1], abcd[2], abcd[3]);
-	planes[4].get(abcd);
-	shader->setLocalParam(14, abcd[0], abcd[1], abcd[2], abcd[3]);
-	planes[5].get(abcd);
-	shader->setLocalParam(15, abcd[0], abcd[1], abcd[2], abcd[3]);
+	shader->setLocalParam(10,
+		config.clipping_planes[0][0],
+		config.clipping_planes[0][1],
+		config.clipping_planes[0][2],
+		config.clipping_planes[0][3]);
+	shader->setLocalParam(11,
+		config.clipping_planes[1][0],
+		config.clipping_planes[1][1],
+		config.clipping_planes[1][2],
+		config.clipping_planes[1][3]);
+	shader->setLocalParam(12,
+		config.clipping_planes[2][0],
+		config.clipping_planes[2][1],
+		config.clipping_planes[2][2],
+		config.clipping_planes[2][3]);
+	shader->setLocalParam(13,
+		config.clipping_planes[3][0],
+		config.clipping_planes[3][1],
+		config.clipping_planes[3][2],
+		config.clipping_planes[3][3]);
+	shader->setLocalParam(14,
+		config.clipping_planes[4][0],
+		config.clipping_planes[4][1],
+		config.clipping_planes[4][2],
+		config.clipping_planes[4][3]);
+	shader->setLocalParam(15,
+		config.clipping_planes[5][0],
+		config.clipping_planes[5][1],
+		config.clipping_planes[5][2],
+		config.clipping_planes[5][3]);
 
 	// render bricks
 	// Set up transform
-	shader->setLocalParamMatrix(0, glm::value_ptr(m_proj_mat));
-	shader->setLocalParamMatrix(1, glm::value_ptr(m_mv_tex_scl_mat));
+	shader->setLocalParamMatrix(0,
+		glm::value_ptr(config.projection_matrix));
+	shader->setLocalParamMatrix(1,
+		glm::value_ptr(config.texture_matrix));
 }
 
 void SBoxRenderer::setupBrickUniforms(const flvr::DrawSBoxTask& task)
@@ -219,11 +296,13 @@ void SBoxRenderer::setupBrickUniforms(const flvr::DrawSBoxTask& task)
 	auto config = task.getVolShaderConfig();
 	auto& shader = config->shader;
 
-	shader->setLocalParam(4, texel_b.x(), texel_b.y(), texel_b.z(), rate_factor);
+	//shader->setLocalParam(4, texel_b.x(), texel_b.y(), texel_b.z(), rate_factor);
 
+	auto grid = context_->task->getVolumeData()->GetSpatialGrid();
+	auto sbox = grid->getBoxes()[context_->task->getBrickBoxIndex()];
 	//for brick transformation
 	float matrix[16];
-	fluo::BBox bbox = bbs->dbox();
+	fluo::BBox bbox = sbox.asBBox();
 	matrix[0] = float(bbox.Max().x() - bbox.Min().x());
 	matrix[1] = 0.0f;
 	matrix[2] = 0.0f;

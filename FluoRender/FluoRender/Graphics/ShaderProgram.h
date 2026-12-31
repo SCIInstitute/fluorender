@@ -63,7 +63,7 @@ namespace flvr
 		//set vector uniform (4x1)
 		void setLocalParam(int, double, double, double, double);
 		//set matrix uniform (4x4)
-		void setLocalParamMatrix(int, float*);
+		void setLocalParamMatrix(int, const float*);
 		//set integer
 		void setLocalParamUInt(int, unsigned int);
 		//set integer vector (4x1)
