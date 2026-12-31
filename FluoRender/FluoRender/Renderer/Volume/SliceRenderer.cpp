@@ -31,6 +31,8 @@ DEALINGS IN THE SOFTWARE.
 #include <Tokens.h>
 #include <RendererFactory.h>
 #include <BrickLoader.h>
+#include <VertexArray.h>
+#include <Framebuffer.h>
 
 using namespace flrd;
 
@@ -90,26 +92,26 @@ void SliceRenderer::draw_polygons(
 	if (va_slices_)
 	{
 		va_slices_->buffer_data(
-			VABufferType::VABuf_Coord, sizeof(float) * vertex.size(),
-			&vertex[0], BufferUsage::StreamDraw);
+			flvr::VABufferType::VABuf_Coord, sizeof(float) * vertex.size(),
+			&vertex[0], flvr::BufferUsage::StreamDraw);
 		va_slices_->buffer_data(
-			VABufferType::VABuf_Index, sizeof(uint32_t) * index.size(),
-			&index[0], BufferUsage::StreamDraw);
+			flvr::VABufferType::VABuf_Index, sizeof(uint32_t) * index.size(),
+			&index[0], flvr::BufferUsage::StreamDraw);
 		if (set_pointers)
 		{
 			va_slices_->attrib_pointer(
-				0, 3, VertexAttribType::Float, false,
+				0, 3, flvr::VertexAttribType::Float, false,
 				6 * sizeof(float),
 				(const void*)0);
 			va_slices_->attrib_pointer(
-				1, 3, VertexAttribType::Float, false,
+				1, 3, flvr::VertexAttribType::Float, false,
 				6 * sizeof(float),
 				(const void*)12);
 		}
 		va_slices_->draw_begin();
 		va_slices_->draw_elements(
-			PrimitiveType::Triangles, index.size(),
-			IndexType::UnsignedInt, 0);
+			flvr::PrimitiveType::Triangles, index.size(),
+			flvr::IndexType::UnsignedInt, 0);
 		va_slices_->draw_end();
 	}
 }
@@ -124,8 +126,8 @@ void SliceRenderer::draw_polygons_wireframe(
 
 	auto cur_buffer = glbin_framebuffer_manager.current();
 	assert(cur_buffer);
-	FramebufferStateGuard fbg(*cur_buffer);
-	cur_buffer->set_polygon_mode(PolygonMode::Line);
+	flvr::FramebufferStateGuard fbg(*cur_buffer);
+	cur_buffer->set_polygon_mode(flvr::PolygonMode::Line);
 	cur_buffer->apply_state();
 
 	bool set_pointers = false;
@@ -137,19 +139,19 @@ void SliceRenderer::draw_polygons_wireframe(
 	if (va_wirefm_)
 	{
 		va_wirefm_->buffer_data(
-			VABufferType::VABuf_Coord, sizeof(float) * vertex.size(),
-			&vertex[0], BufferUsage::StreamDraw);
+			flvr::VABufferType::VABuf_Coord, sizeof(float) * vertex.size(),
+			&vertex[0], flvr::BufferUsage::StreamDraw);
 		va_wirefm_->buffer_data(
-			VABufferType::VABuf_Index, sizeof(uint32_t) * index.size(),
-			&index[0], BufferUsage::StreamDraw);
+			flvr::VABufferType::VABuf_Index, sizeof(uint32_t) * index.size(),
+			&index[0], flvr::BufferUsage::StreamDraw);
 		if (set_pointers)
 		{
 			va_wirefm_->attrib_pointer(
-				0, 3, VertexAttribType::Float, false,
+				0, 3, flvr::VertexAttribType::Float, false,
 				6 * sizeof(float),
 				(const void*)0);
 			va_wirefm_->attrib_pointer(
-				1, 3, VertexAttribType::Float, false,
+				1, 3, flvr::VertexAttribType::Float, false,
 				6 * sizeof(float),
 				(const void*)12);
 		}
@@ -159,7 +161,9 @@ void SliceRenderer::draw_polygons_wireframe(
 		{
 			idx_num = (size[i] - 2) * 3;
 			va_wirefm_->draw_elements(
-				PrimitiveType::Triangles, idx_num, IndexType::UnsignedInt,
+				flvr::PrimitiveType::Triangles,
+				idx_num,
+				flvr::IndexType::UnsignedInt,
 				(const void*)k);
 			k += idx_num * 4;
 		}
