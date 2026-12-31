@@ -60,6 +60,8 @@ void SBoxRenderer::render()
 
 	//set up shader
 	setupShader();
+	auto& shader = context_->task->getVolShaderConfig()->shader;
+	shader->bind();
 
 	//draw slices
 	auto base_ren = glbin_renderer_factory.getOrCreate(gstSliceRenderer);
@@ -69,10 +71,15 @@ void SBoxRenderer::render()
 	auto context_ren = std::dynamic_pointer_cast<flrd::SliceRenContext>(generator->getContext());
 	if (context_ren)
 	{
-		//context_ren->view = view;
+		context_ren->slice_geometry =
+			context_gen->grid->getSliceGeometry(
+			context_gen->box_index);
 		//context->task = task;
 	}
 	renderer->render();
+
+	//release shader
+	shader->unbind();
 }
 
 void SBoxRenderer::setupShader()

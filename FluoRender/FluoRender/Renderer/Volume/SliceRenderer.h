@@ -30,23 +30,14 @@ DEALINGS IN THE SOFTWARE.
 #define SliceRenderer_h
 
 #include <BaseRenderer.h>
-#include <SliceGenerator.h>
+#include <SpatialGrid.h>
 #include <memory>
-#include <vector>
 
-class RenderView;
 namespace flrd
 {
-	enum class RenderMode : int;
-	class VolumePyramid;
-	class Brick;
-	class BrickTextureManager;
-	class CacheQueue;
-	class VertexArray;
-
 	struct SliceRenContext : public RenderContext
 	{
-		std::weak_ptr<RenderView> view;
+		std::shared_ptr<const fluo::SliceGeometry> slice_geometry;
 	};
 
 	class SliceRenderer : public BaseRenderer
