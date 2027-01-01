@@ -35,13 +35,26 @@
 
 namespace flrd
 {
+	enum class CompType : int
+	{
+		Invalid,
+		Data,
+		Gradient,
+		GradientMagnitude,
+		Mask,
+		Label
+	};
+
 	using VolumeId = uint64_t;
+	using TimeIndex = uint32_t;
 	using LevelIndex = uint32_t;
 	using BrickIndex = uint32_t;
 
 	struct BrickId
 	{
 		VolumeId volume_id = 0;
+		TimeIndex time = 0;
+		CompType comp = CompType::Invalid;
 		LevelIndex level = 0;
 		BrickIndex brick = 0;
 
@@ -52,15 +65,19 @@ namespace flrd
 	{
 		size_t operator()(const BrickId& id) const noexcept
 		{
-			size_t seed = std::hash<VolumeId>{}(id.volume_id);
+			size_t seed = 0;
 
 			auto combine = [&seed](size_t value)
 				{
-					seed ^= value + static_cast<size_t>(
-						0x9e3779b97f4a7c15ULL)
+					seed ^= value +
+						static_cast<size_t>(0x9e3779b97f4a7c15ULL)
 						+ (seed << 6) + (seed >> 2);
 				};
 
+			combine(std::hash<VolumeId>{}(id.volume_id));
+			combine(std::hash<TimeIndex>{}(id.time));
+			combine(std::hash<int>{}(
+				static_cast<int>(id.comp)));
 			combine(std::hash<LevelIndex>{}(id.level));
 			combine(std::hash<BrickIndex>{}(id.brick));
 

@@ -27,58 +27,62 @@
 //  
 
 #include <BrickTextureManager.h>
-#include <DataBrick.h>
-#include <BrickTexture.h>
 
-using namespace flvr;
-
-BrickTextureManager::TexturePtr
-BrickTextureManager::find(
-	const BrickTextureKey& key)
+namespace flvr
 {
-	auto it = textures_.find(key);
-
-	if (it == textures_.end())
-		return nullptr;
-
-	return it->second;
-}
-
-void BrickTextureManager::insert(
-	const BrickTextureKey& key,
-	TexturePtr texture)
-{
-	if (!texture)
-		return;
-
-	if (!(texture->brickId() == key.brick) ||
-		texture->component() != key.comp)
-		return;
-
-	textures_.insert_or_assign(
-		key, std::move(texture));
-}
-
-void BrickTextureManager::release(
-	const BrickTextureKey& key)
-{
-	textures_.erase(key);
-}
-
-void BrickTextureManager::release_volume(
-	flrd::VolumeId volume_id)
-{
-	for (auto it = textures_.begin();
-		it != textures_.end();)
+	BrickTextureManager& BrickTextureManager::instance()
 	{
-		if (it->first.brick.volume_id == volume_id)
-			it = textures_.erase(it);
-		else
-			++it;
+		static BrickTextureManager manager;
+		return manager;
 	}
-}
 
-void BrickTextureManager::clear()
-{
-	textures_.clear();
-}
+	BrickTextureManager::TexturePtr
+		BrickTextureManager::find(const flrd::BrickId& id)
+	{
+		auto it = textures_.find(id);
+
+		if (it == textures_.end())
+			return nullptr;
+
+		return it->second;
+	}
+
+	void BrickTextureManager::insert(
+		const flrd::BrickId& id,
+		TexturePtr texture)
+	{
+		if (!texture)
+			return;
+
+		// Ensure the texture matches the cache key.
+		if (!(texture->brickId() == id))
+			return;
+
+		textures_.insert_or_assign(id, std::move(texture));
+	}
+
+	void BrickTextureManager::release(
+		const flrd::BrickId& id)
+	{
+		textures_.erase(id);
+	}
+
+	void BrickTextureManager::release_volume(
+		flrd::VolumeId volume_id)
+	{
+		for (auto it = textures_.begin();
+			it != textures_.end();)
+		{
+			if (it->first.volume_id == volume_id)
+				it = textures_.erase(it);
+			else
+				++it;
+		}
+	}
+
+	void BrickTextureManager::clear()
+	{
+		textures_.clear();
+	}
+
+} // namespace flvr

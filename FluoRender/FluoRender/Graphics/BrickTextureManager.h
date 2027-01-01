@@ -29,44 +29,13 @@
 #ifndef BrickTextureManager_h
 #define BrickTextureManager_h
 
+#include <BrickTexture.h>
+#include <DataBrick.h>
 #include <memory>
 #include <unordered_map>
 
 namespace flvr
 {
-	class DataBrick;
-	class BrickTexture;
-	struct TextureDesc;
-	enum class CompType : int;
-
-	struct BrickTextureKey
-	{
-		flrd::BrickId brick;
-		CompType comp = CompType::Invalid;
-
-		bool operator==(const BrickTextureKey&) const = default;
-	};
-
-	struct BrickTextureKeyHash
-	{
-		size_t operator()(
-			const BrickTextureKey& key) const noexcept
-		{
-			size_t seed =
-				flrd::BrickIdHash{}(key.brick);
-
-			size_t value =
-				std::hash<int>{}(
-					static_cast<int>(key.comp));
-
-			seed ^= value +
-				static_cast<size_t>(0x9e3779b97f4a7c15ULL)
-				+ (seed << 6) + (seed >> 2);
-
-			return seed;
-		}
-	};
-
 	class BrickTextureManager
 	{
 	public:
@@ -74,18 +43,15 @@ namespace flvr
 
 		static BrickTextureManager& instance();
 
-		TexturePtr find(
-			const BrickTextureKey& key);
+		TexturePtr find(const flrd::BrickId& id);
 
 		void insert(
-			const BrickTextureKey& key,
+			const flrd::BrickId& id,
 			TexturePtr texture);
 
-		void release(
-			const BrickTextureKey& key);
+		void release(const flrd::BrickId& id);
 
-		void release_volume(
-			flrd::VolumeId volume_id);
+		void release_volume(flrd::VolumeId volume_id);
 
 		void clear();
 
@@ -98,9 +64,9 @@ namespace flvr
 		BrickTextureManager() = default;
 
 		std::unordered_map<
-			BrickTextureKey,
+			flrd::BrickId,
 			TexturePtr,
-			BrickTextureKeyHash> textures_;
+			flrd::BrickIdHash> textures_;
 	};
 }
 

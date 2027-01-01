@@ -35,26 +35,14 @@
 
 namespace flvr
 {
-	enum class CompType : int
-	{
-		Invalid,
-		Data,
-		Gradient,
-		GradientMagnitude,
-		Mask,
-		Label
-	};
-
 	class BrickTexture : public Texture
 	{
 	public:
 		BrickTexture(
 			const TextureDesc& desc,
-			const flrd::BrickId& brick_id,
-			CompType comp)
+			const flrd::BrickId& id)
 			: Texture(desc),
-			brick_id_(brick_id),
-			comp_(comp)
+			brick_id_(id)
 		{
 		}
 
@@ -65,26 +53,13 @@ namespace flvr
 			return brick_id_;
 		}
 
-		CompType component() const noexcept
+		flrd::CompType component() const noexcept
 		{
-			return comp_;
-		}
-
-		void mark_used(uint64_t frame) noexcept
-		{
-			last_used_frame_ = frame;
-		}
-
-		uint64_t last_used_frame() const noexcept
-		{
-			return last_used_frame_;
+			return brick_id_.comp;
 		}
 
 	private:
 		flrd::BrickId brick_id_;
-		CompType comp_ = CompType::Invalid;
-
-		uint64_t last_used_frame_ = 0;
 	};
 }
 
