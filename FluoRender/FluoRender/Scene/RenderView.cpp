@@ -45,7 +45,6 @@ DEALINGS IN THE SOFTWARE.
 #include <DataBrick.h>
 #include <MultiVolumeRenderer.h>
 #include <TextRenderer.h>
-#include <VolumeLoader.h>
 #include <VolumePropPanel.h>
 #include <MovieMaker.h>
 #include <Cov.h>

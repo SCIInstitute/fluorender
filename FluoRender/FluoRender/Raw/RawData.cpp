@@ -34,14 +34,14 @@ DEALINGS IN THE SOFTWARE.
 namespace fluo
 {
 
-	RawData::RawData(const Size3& size,
+	RawData::RawData(const Size3D& size,
 		DataFormat format)
 		: m_size(size),
 		m_format(format)
 	{
 	}
 
-	RawData::RawData(const Size3& size,
+	RawData::RawData(const Size3D& size,
 		DataFormat format,
 		Byte* external_buffer,
 		DeleterFn deleter)

@@ -30,12 +30,6 @@
 
 namespace flvr
 {
-	BrickTextureManager& BrickTextureManager::instance()
-	{
-		static BrickTextureManager manager;
-		return manager;
-	}
-
 	BrickTextureManager::TexturePtr
 		BrickTextureManager::find(const flrd::BrickId& id)
 	{

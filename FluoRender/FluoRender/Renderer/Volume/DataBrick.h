@@ -45,7 +45,7 @@ namespace flrd
 		Label
 	};
 
-	using VolumeId = uint64_t;
+	using VolumeId = uint32_t;
 	using TimeIndex = uint32_t;
 	using LevelIndex = uint32_t;
 	using BrickIndex = uint32_t;

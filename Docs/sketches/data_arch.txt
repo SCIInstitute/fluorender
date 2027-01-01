@@ -1,0 +1,612 @@
+I think this is the right point to design the CPU data management system before continuing with BrickTextureLoader.
+
+Looking at your RawData class, I think you already have most of the fundamental pieces. What's missing is not another data container, but a mechanism that maps a BrickId to the appropriate memory, loading it from disk when necessary.
+
+I would build this around your existing classes rather than introduce a new hierarchy.
+
+My main recommendation is:
+
+Keep RawData as the actual memory owner, DataBrick as a spatial descriptor, and introduce DataBrickManager and DataBrickLoader to manage CPU residency and data access.
+
+There is one important difference from the GPU side: a CPU cache entry should not necessarily correspond to one brick.
+
+1. The fundamental difference between CPU and GPU caching
+
+Your GPU cache is straightforward:
+
+One BrickId identifies one GPU texture.
+BrickTextureManager stores that texture.
+BrickTextureLoader creates it when necessary.
+
+The CPU side is more complicated because data can be stored in two ways.
+
+Case A: Entire volume in continuous memory
+
+For a conventional volume file, the reader loads the entire volume into one RawData.
+
+For example:
+
+Volume dimensions: 1024 × 1024 × 512
+Format: UInt16
+Total memory: 1 GiB
+Brick dimensions: 128 × 128 × 128
+
+You can divide this volume into 256 bricks.
+
+However, those 256 DataBrick objects are only descriptors. All of them reference regions within the same 1 GiB RawData.
+
+We should not create 256 separate RawData objects for this case.
+
+That would introduce unnecessary copying and potentially duplicate memory.
+
+Case B: Individually loaded bricks
+
+For a multiresolution file format supporting brick-level access, the reader might load only the requested brick.
+
+For example:
+
+Level 0: 1024 × 1024 × 512
+Level 1: 512 × 512 × 256
+Level 2: 256 × 256 × 128
+
+The loader might request brick 12 at level 1.
+
+The reader loads that brick into a separate RawData, and the CPU cache retains it.
+
+In this case, one RawData represents one brick rather than an entire volume.
+
+The system needs to support both arrangements without making SliceRenderer care about the difference.
+
+2. Proposed class responsibilities
+
+I suggest the following organization.
+
+Class	Responsibility
+VolumeData	Logical volume, time/channel selection, component and level metadata
+VolumeLevel	Resolution-level metadata and brick subdivision
+DataBrick	Brick dimensions, offset, and local index
+RawData	Owns continuous voxel memory
+DataBrickManager	Manages CPU-resident RawData objects
+DataBrickLoader	Resolves a BrickId into accessible CPU voxel data
+Existing file readers	Read complete volumes or individual bricks from disk
+BrickTextureLoader	Converts accessible CPU brick data into GPU textures
+
+The important architectural boundary is between describing data and owning its memory.
+
+I would keep VolumeData, VolumeLevel, and DataBrick independent of the actual voxel allocation.
+
+That matches your current design.
+
+3. DataBrickManager: cache RawData allocations
+
+I would not make the CPU manager use BrickId as its only key.
+
+Why?
+
+Because one RawData might contain an entire volume, while another might contain only one brick.
+
+Instead, I suggest distinguishing two kinds of cache entries:
+
+Complete volume-level data.
+Individual brick data.
+
+We can support both with one manager.
+
+DataBlockId
+
+I would introduce a small identifier describing the allocation represented by a RawData.
+
+namespace flrd
+{
+    enum class DataBlockType
+    {
+        Volume,
+        Brick
+    };
+
+    struct DataBlockId
+    {
+        BrickId brick_id;
+        DataBlockType type = DataBlockType::Brick;
+
+        bool operator==(const DataBlockId&) const = default;
+    };
+}
+
+
+This is only a conceptual starting point. For a complete volume, the brick index isn't meaningful, so I'd prefer a more explicit representation in the actual implementation.
+
+For example, a complete volume allocation is identified by:
+
+Volume ID
+Time point
+Component
+Level
+
+A brick allocation additionally includes the brick index.
+
+We can represent that with a common key and a storage scope.
+
+Recommended cache key
+namespace flrd
+{
+    enum class DataScope : uint8_t
+    {
+        Level,
+        Brick
+    };
+
+    struct DataCacheKey
+    {
+        VolumeId volume_id = 0;
+        TimeIndex time = 0;
+        CompType comp = CompType::Invalid;
+        LevelIndex level = 0;
+
+        DataScope scope = DataScope::Level;
+        BrickIndex brick = 0;
+
+        bool operator==(const DataCacheKey&) const = default;
+    };
+}
+
+
+For a level-wide allocation, brick is ignored by convention and should be set to zero.
+
+For an individual brick allocation, it identifies the brick.
+
+This allows the cache to store both types of memory without duplicating full-volume data.
+
+I would keep this separate from BrickId because they represent different concepts:
+
+BrickId identifies requested voxel data.
+DataCacheKey identifies a memory allocation containing voxel data.
+4. DataBrickManager
+
+The manager can store shared_ptr<RawData> objects.
+
+namespace flrd
+{
+    class DataBrickManager
+    {
+    public:
+        using DataPtr = std::shared_ptr<fluo::RawData>;
+
+        static DataBrickManager& instance();
+
+        DataPtr find(const DataCacheKey& key);
+
+        void insert(
+            const DataCacheKey& key,
+            DataPtr data);
+
+        void release(const DataCacheKey& key);
+
+        void release_volume(VolumeId volume_id);
+
+        void clear();
+
+        size_t size() const noexcept;
+
+    private:
+        DataBrickManager() = default;
+
+        std::unordered_map<
+            DataCacheKey,
+            DataPtr,
+            DataCacheKeyHash> data_;
+    };
+}
+
+
+This is deliberately similar to your BrickTextureManager.
+
+However, the entries represent CPU allocations rather than GPU textures.
+
+The manager doesn't need to know whether the allocation contains a complete level or one brick beyond the key's scope.
+
+It also doesn't need to know anything about disk formats.
+
+One important detail
+
+When using shared_ptr<RawData>, removing a cache entry doesn't necessarily release the memory immediately.
+
+That's desirable because the GPU loader may still be uploading data from that allocation.
+
+We can add memory-budget management later.
+
+5. DataBrickLoader: resolve a BrickId
+
+This is the central class.
+
+Its job is to answer:
+
+Given a BrickId, where are the requested voxel bytes, and can they be accessed now?
+
+I would make it stateless, just like your revised BrickTextureLoader.
+
+Its operation would be:
+
+Look for a complete level allocation in DataBrickManager.
+If found, return a view into the appropriate brick region.
+Otherwise, look for an individually cached brick.
+If found, return its data.
+Otherwise, ask the appropriate reader to load the data.
+Insert the resulting allocation into the cache.
+Return access to the requested brick.
+
+This supports both full-volume and partial-volume loading.
+
+Why a view is necessary
+
+Your RawData owns a contiguous allocation.
+
+But a DataBrick may describe only a subregion of that allocation.
+
+We shouldn't copy that region simply to return it to the GPU loader.
+
+Instead, return a view.
+
+I suggest introducing BrickDataView.
+
+namespace flrd
+{
+    struct BrickDataView
+    {
+        std::shared_ptr<const fluo::RawData> owner;
+
+        const void* data = nullptr;
+
+        fluo::RawData::Size3 size = {};
+
+        fluo::DataFormat format =
+            fluo::DataFormat::Unknown;
+
+        // Byte strides for each voxel axis.
+        std::array<size_t, 3> strides = {};
+    };
+}
+
+
+The owner keeps the allocation alive.
+
+The data pointer references the first voxel of the requested brick.
+
+The size describes the brick, not necessarily the whole allocation.
+
+The strides describe how to move through the allocation.
+
+For a tightly packed brick:
+
+X stride = bytes per element
+Y stride = width × bytes per element
+Z stride = width × height × bytes per element
+
+For a brick referencing a larger volume, the Y and Z strides are based on the complete volume dimensions.
+
+For example, if the source volume is 1024 × 1024 × 512 with UInt16 voxels:
+
+X stride = 2 bytes
+Y stride = 2048 bytes
+Z stride = 2,097,152 bytes
+
+Even if the requested brick is only 128 × 128 × 128.
+
+This allows the loader to work with both contiguous and noncontiguous brick regions.
+
+One caveat: this assumes one scalar element per voxel, which matches your current RawData design. Multichannel interleaved data would require an additional channel-layout description.
+
+6. DataBrickLoader interface
+
+I would start with:
+
+namespace flrd
+{
+    class DataBrickLoader
+    {
+    public:
+        DataBrickLoader() = default;
+
+        bool load(
+            const BrickId& id,
+            BrickDataView& result);
+
+    private:
+        bool load_from_level(
+            const BrickId& id,
+            BrickDataView& result);
+
+        bool load_from_brick(
+            const BrickId& id,
+            BrickDataView& result);
+
+        bool load_from_file(
+            const BrickId& id,
+            BrickDataView& result);
+    };
+}
+
+
+I prefer returning bool and filling a result object for now, consistent with your existing style.
+
+The load_from_file() implementation can remain a stub until we connect your readers.
+
+However, I would make the actual reader dependency explicit eventually rather than having the loader discover arbitrary file readers globally.
+
+7. How to integrate existing file readers
+
+I would avoid rewriting your existing readers.
+
+Instead, introduce a small interface that describes the operations needed by the data loader.
+
+For example:
+
+namespace flrd
+{
+    class VolumeDataReader
+    {
+    public:
+        virtual ~VolumeDataReader() = default;
+
+        virtual bool supports_bricks() const = 0;
+
+        virtual std::shared_ptr<fluo::RawData>
+            read_level(
+                const BrickId& id) = 0;
+
+        virtual std::shared_ptr<fluo::RawData>
+            read_brick(
+                const BrickId& id) = 0;
+    };
+}
+
+
+Existing readers can be adapted to this interface.
+
+Conventional file formats
+
+For a format without brick support:
+
+supports_bricks() returns false.
+read_level() reads the complete volume.
+read_brick() isn't used.
+
+The loader caches the full RawData and returns views into it.
+
+Multiresolution brick formats
+
+For a format supporting bricks:
+
+supports_bricks() returns true.
+read_brick() reads the requested brick.
+The loader caches each brick separately.
+
+Some formats may support resolution levels but not individual brick reads.
+
+For those, we can extend the capability model later to distinguish level-level and brick-level reading.
+
+Actually, I would probably use an access-granularity enumeration instead of a boolean when we implement this interface.
+
+8. Where should brick partitioning happen?
+
+I agree with your proposed distinction.
+
+Formats without predefined bricks
+
+The reader loads the full volume.
+
+Afterward, VolumeLevel or a dedicated builder determines the brick subdivision.
+
+For example:
+
+Original volume: 1024 × 1024 × 512
+Preferred brick size: 128 × 128 × 128
+Generated bricks: 8 × 8 × 4 = 256
+
+These are logical subdivisions only.
+
+No additional voxel allocations are necessary.
+
+Formats with predefined bricks and levels
+
+The reader provides the metadata:
+
+Level dimensions
+Brick dimensions
+Brick offsets
+Overlap information
+Brick indices
+
+The volume-data hierarchy uses that partition directly.
+
+I would keep the partitioning logic out of DataBrickLoader.
+
+The loader should consume existing VolumeLevel and DataBrick metadata, not generate it.
+
+This keeps loading independent of the spatial subdivision setup.
+
+9. The complete loading sequence
+
+Consider a SliceRenderer requesting a texture.
+
+First request
+
+The GPU texture isn't cached.
+
+BrickTextureLoader checks BrickTextureManager.
+Cache miss.
+BrickTextureLoader calls DataBrickLoader.
+DataBrickLoader checks DataBrickManager.
+CPU cache miss.
+The reader loads the appropriate data from disk.
+DataBrickManager caches the RawData.
+DataBrickLoader returns a BrickDataView.
+BrickTextureLoader creates and uploads the GPU texture.
+BrickTextureManager caches it.
+The texture is bound to the requested unit.
+Subsequent request
+
+If the GPU texture is cached:
+
+BrickTextureLoader finds the texture.
+It binds the texture.
+No CPU or disk access occurs.
+GPU cache miss, CPU cache hit
+GPU texture lookup fails.
+DataBrickLoader finds the CPU allocation.
+It returns a view.
+BrickTextureLoader uploads the data.
+
+No disk access is necessary.
+
+This is the behavior I think you're aiming for.
+
+10. A few details in RawData worth addressing
+
+Your RawData class is already suitable for owning both complete volumes and individual brick allocations.
+
+I wouldn't add BrickId, time point, or component information to it.
+
+Those belong to the manager and data hierarchy.
+
+However, I noticed several implementation details worth reviewing.
+
+A. Clone() should check allocation
+
+Currently, Clone() calls Allocate() and immediately copies memory.
+
+If the source is unallocated or allocation fails, that could be unsafe.
+
+I would update it:
+
+std::shared_ptr<RawData> Clone() const
+{
+    if (!IsAllocated())
+        return nullptr;
+
+    auto copy = std::make_shared<RawData>(
+        m_size, m_format);
+
+    if (!copy->Allocate())
+        return nullptr;
+
+    std::memcpy(
+        copy->GetData(),
+        GetData(),
+        GetTotalBytes());
+
+    return copy;
+}
+
+B. RawData doesn't need to know about bricks
+
+I would resist adding functions such as:
+
+RawData::GetBrick(...)
+
+
+Instead, DataBrickLoader should combine:
+
+RawData memory access
+DataBrick offset
+DataBrick size
+
+This preserves RawData as a reusable general-purpose data container.
+
+C. Consider separating data format from GPU texture format
+
+You currently have:
+
+flvr::TextureFormat GetTextureFormat() const noexcept;
+
+
+This introduces a dependency from the CPU data container to the GPU rendering layer.
+
+It's not necessarily a problem, but I would eventually move this conversion into BrickTextureLoader.
+
+For example:
+
+TextureFormat MakeTextureFormat(
+    fluo::DataFormat format,
+    flrd::CompType component);
+
+
+This is particularly important for labels, which may need integer texture sampling rather than normalized sampling.
+
+D. One possible bug
+
+Your ForEachElementIndexed() currently calls the same helper as ForEachElement().
+
+That may be intentional because ForEachElementT() passes both the value and index.
+
+However, the two functions currently appear to have identical behavior.
+
+You could consolidate them unless they are intended to support different callback signatures.
+
+11. Recommended implementation order
+
+I would implement this incrementally.
+
+Step 1: Define BrickDataView
+
+This is the interface between CPU data access and GPU uploading.
+
+It should support:
+
+Complete-volume memory
+Individual-brick memory
+Noncontiguous subregions
+Safe memory ownership
+Step 2: Implement DataBrickManager
+
+Start with:
+
+find()
+insert()
+release()
+release_volume()
+clear()
+
+No eviction policy yet.
+
+Step 3: Implement DataBrickLoader for existing RawData
+
+Initially, support only the complete-volume case.
+
+Given a BrickId, locate the RawData and return the correct subregion.
+
+This will let you connect the GPU loader without disk access.
+
+Step 4: Add partial brick loading
+
+Connect your existing readers through a small interface.
+
+The loader can then retrieve individual bricks when they aren't resident.
+
+Step 5: Add cache management
+
+Once both loading modes work, introduce:
+
+CPU memory budget
+LRU eviction
+Time-point prefetching
+Optional asynchronous loading
+
+These can be added without changing the basic BrickDataView interface.
+
+My main recommendation
+
+I would proceed with these four new types:
+
+DataCacheKey: Identifies a CPU allocation, either a complete level or an individual brick.
+DataBrickManager: Owns and caches RawData allocations.
+BrickDataView: Provides safe access to a brick region within an allocation.
+DataBrickLoader: Resolves BrickId into a BrickDataView, using cached memory or a file reader.
+
+Keep your existing RawData, DataBrick, VolumeLevel, and VolumeData classes focused on their current responsibilities.
+
+One design detail I would settle before implementing these classes is whether a CPU cache entry can represent an entire level or only an individual brick.
+
+My recommendation is to support both from the beginning. That is what allows conventional continuous-memory volumes and disk-backed multiresolution bricks to share the same loading pipeline without unnecessary copying.
+
+Once that decision is made, I'd start with DataCacheKey and BrickDataView, since they define the boundary between memory ownership and brick access.

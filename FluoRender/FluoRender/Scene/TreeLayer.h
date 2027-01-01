@@ -32,6 +32,9 @@ DEALINGS IN THE SOFTWARE.
 #include <ClippingBox.h>
 #include <SpatialGrid.h>
 #include <string>
+#include <cstdint>
+
+using NodeId = uint32_t;
 
 class TreeLayer
 {
@@ -51,11 +54,11 @@ public:
 	{
 		m_name = name;
 	}
-	unsigned int Id() const
+	NodeId getId() const
 	{
 		return m_id;
 	}
-	void Id(unsigned int id)
+	void setId(NodeId id)
 	{
 		m_id = id;
 	}
@@ -134,7 +137,7 @@ public:
 protected:
 	int type;//-1:invalid, 0:root 1: canvas, 2:volume, 3:mesh, 4:annotations, 5:group, 6:mesh group, 7:ruler, 8:traces
 	std::wstring m_name;
-	unsigned int m_id;
+	NodeId m_id;
 
 	//layer adjustment
 	fluo::Color m_gamma;

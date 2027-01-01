@@ -39,9 +39,9 @@ namespace flvr
 	class BrickTextureManager
 	{
 	public:
-		using TexturePtr = std::shared_ptr<BrickTexture>;
+		BrickTextureManager() = default;
 
-		static BrickTextureManager& instance();
+		using TexturePtr = std::shared_ptr<BrickTexture>;
 
 		TexturePtr find(const flrd::BrickId& id);
 
@@ -61,8 +61,6 @@ namespace flvr
 		}
 
 	private:
-		BrickTextureManager() = default;
-
 		std::unordered_map<
 			flrd::BrickId,
 			TexturePtr,

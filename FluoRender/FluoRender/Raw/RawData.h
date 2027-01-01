@@ -29,6 +29,7 @@ DEALINGS IN THE SOFTWARE.
 #define _RAW_DATA_H_
 
 #include <Utils.h>
+#include <Size.h>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -109,16 +110,15 @@ namespace fluo
 	class RawData
 	{
 	public:
-		using Size3 = std::array<size_t, 3>;
 		using DeleterFn = void(*)(Byte*);
 
 		RawData() = default;
 
-		RawData(const Size3& size,
+		RawData(const Size3D& size,
 			DataFormat format);
 
 		//adoption constructor
-		RawData(const Size3& size,
+		RawData(const Size3D& size,
 			DataFormat format,
 			Byte* external_buffer,
 			DeleterFn deleter);
@@ -156,7 +156,7 @@ namespace fluo
 
 		// --- Properties --------------------------------------------------------
 
-		const Size3& GetSize() const noexcept { return m_size; }
+		const Size3D& GetSize() const noexcept { return m_size; }
 		size_t GetWidth()  const noexcept { return m_size[0]; }
 		size_t GetHeight() const noexcept { return m_size[1]; }
 		size_t GetDepth()  const noexcept { return m_size[2]; }
@@ -585,7 +585,7 @@ namespace fluo
 		bool ContainsValue(double value) const;
 
 	private:
-		Size3 m_size = { 0, 0, 0 };
+		Size3D m_size;
 
 		DataFormat m_format = DataFormat::Unknown;
 

@@ -26,61 +26,62 @@
 //  DEALINGS IN THE SOFTWARE.
 //  
 
-#ifndef _VOLUMELOADER_H_
-#define _VOLUMELOADER_H_
+#ifndef DataTypes_h
+#define DataTypes_h
 
-#include <vector>
-#include <unordered_map>
+#include <RawData.h>
+#include <Size.h>
 #include <memory>
 
-class VolumeLoader;
-class VolumeData;
-namespace flvr
+namespace flrd
 {
-	class FileLocInfo;
-	class DataBrick;
+	enum class DataBlockType
+	{
+		Volume,
+		Brick
+	};
+
+	struct DataBlockId
+	{
+		BrickId brick_id;
+		DataBlockType type = DataBlockType::Brick;
+
+		bool operator==(const DataBlockId&) const = default;
+	};
+
+	enum class DataScope : uint8_t
+	{
+		Level,
+		Brick
+	};
+
+	struct DataCacheKey
+	{
+		VolumeId volume_id = 0;
+		TimeIndex time = 0;
+		CompType comp = CompType::Invalid;
+		LevelIndex level = 0;
+
+		DataScope scope = DataScope::Level;
+		BrickIndex brick = 0;
+
+		bool operator==(const DataCacheKey&) const = default;
+	};
+
+	struct BrickDataView
+	{
+		std::shared_ptr<const fluo::RawData> owner;
+
+		const void* data = nullptr;
+
+		fluo::Size3D size = {};
+
+		fluo::DataFormat format =
+			fluo::DataFormat::Unknown;
+
+		// Byte strides for each voxel axis.
+		fluo::Size3D strides;
+	};
 }
 
-struct VolumeLoaderData
-{
-	std::shared_ptr<flvr::FileLocInfo> finfo;
-	std::shared_ptr<flvr::DataBrick> brick;
-	std::shared_ptr<VolumeData> vd;
-	unsigned long long datasize;
-	int mode;
-};
-
-class VolumeLoader
-{
-public:
-	VolumeLoader();
-	~VolumeLoader();
-	void Queue(VolumeLoaderData brick);
-	void ClearQueues();
-	void Set(std::vector<VolumeLoaderData> vld);
-	bool Run();
-	void SetMemoryLimitByte(long long limit) { m_memory_limit = limit; }
-	void CleanupLoadedBrick();
-	void RemoveAllLoadedBrick();
-	void RemoveBrickVD(const std::shared_ptr<VolumeData>& vd);
-
-	static bool sort_data_dsc(const VolumeLoaderData b1, const VolumeLoaderData b2);
-	static bool sort_data_asc(const VolumeLoaderData b1, const VolumeLoaderData b2);
-
-protected:
-	std::vector<VolumeLoaderData> m_queues;
-	std::vector<VolumeLoaderData> m_queued;
-	std::unordered_map<std::shared_ptr<flvr::DataBrick>, VolumeLoaderData> m_loaded;
-	bool m_valid;
-
-	long long m_memory_limit;
-	long long m_used_memory;
-
-	inline void AddLoadedBrick(VolumeLoaderData lbd)
-	{
-		m_loaded[lbd.brick] = lbd;
-		m_used_memory += lbd.datasize;
-	}
-};
-
-#endif//_VOLUMELOADER_H_
+#endif//DataTypes_h

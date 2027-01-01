@@ -885,9 +885,6 @@ private:
 	//nodraw count
 	int m_nodraw_count;
 
-	//VolumeLoader m_loader;
-	bool m_load_in_main_thread;
-
 	int m_res_mode;
 
 	//enable vr

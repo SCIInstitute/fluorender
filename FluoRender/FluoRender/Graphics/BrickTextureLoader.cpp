@@ -27,32 +27,29 @@ DEALINGS IN THE SOFTWARE.
 */
 
 #include <BrickTextureLoader.h>
+#include <Global.h>
 #include <BrickTextureManager.h>
 
 namespace flvr
 {
-	BrickTextureLoader::BrickTextureLoader(
-		BrickTextureManager& manager,
-		BrickTextureSource& source)
-		: manager_(manager),
-		source_(source)
-	{
-	}
-
 	std::shared_ptr<BrickTexture>
-		BrickTextureLoader::load(const flrd::BrickId& id)
+		BrickTextureLoader::load(
+			const flrd::BrickId& id,
+			BrickTextureSource& source)
 	{
-		// First try the GPU texture cache.
-		if (auto texture = manager_.find(id))
+		auto& manager = glbin_brick_texture_manager;
+
+		// Check GPU cache first.
+		if (auto texture = manager.find(id))
 			return texture;
 
-		// Cache miss: create and upload a new texture.
-		auto texture = create_texture(id);
+		// Cache miss: create and upload.
+		auto texture = create_texture(id, source);
 
 		if (!texture)
 			return nullptr;
 
-		manager_.insert(id, texture);
+		manager.insert(id, texture);
 
 		return texture;
 	}
@@ -60,9 +57,10 @@ namespace flvr
 	std::shared_ptr<BrickTexture>
 		BrickTextureLoader::load_and_bind(
 			const flrd::BrickId& id,
+			BrickTextureSource& source,
 			int texture_unit)
 	{
-		auto texture = load(id);
+		auto texture = load(id, source);
 
 		if (!texture)
 			return nullptr;
@@ -75,29 +73,25 @@ namespace flvr
 
 	std::shared_ptr<BrickTexture>
 		BrickTextureLoader::create_texture(
-			const flrd::BrickId& id)
+			const flrd::BrickId& id,
+			BrickTextureSource& source)
 	{
 		TextureDesc desc;
 
-		// Ask the source for texture dimensions and format.
-		if (!source_.get_desc(id, desc))
+		if (!source.get_desc(id, desc))
 			return nullptr;
 
-		if (!desc.size.valid())
+		if (!desc.size.valid() ||
+			desc.spec.type != TextureType::Tex3D)
 			return nullptr;
 
-		// Brick textures must be 3D.
-		if (desc.spec.type != TextureType::Tex3D)
-			return nullptr;
-
-		auto texture = std::make_shared<BrickTexture>(
-			desc, id);
+		auto texture =
+			std::make_shared<BrickTexture>(desc, id);
 
 		if (!texture->create())
 			return nullptr;
 
-		// Upload the requested brick component.
-		if (!source_.upload(id, *texture))
+		if (!source.upload(id, *texture))
 			return nullptr;
 
 		return texture;

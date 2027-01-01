@@ -58,7 +58,6 @@ DEALINGS IN THE SOFTWARE.
 #include <MeshData.h>
 #include <RenderView.h>
 #include <CurrentObjects.h>
-#include <VolumeLoader.h>
 #include <Colocalize.h>
 #include <Clusterizer.h>
 #include <ConvVolMeshSw.h>
@@ -81,6 +80,7 @@ DEALINGS IN THE SOFTWARE.
 #include <Project.h>
 #include <MeshDefault.h>
 #include <FramebufferStateTracker.h>
+#include <BrickTextureManager.h>
 #include <Coordinator.h>
 #include <FluiBuilder.h>
 #include <ShaderProgram.h>
@@ -303,7 +303,6 @@ Global::Global() :
 	m_interpolator(std::make_unique<Interpolator>()),
 	m_movie_maker(std::make_unique<MovieMaker>()),
 	m_data_manager(std::make_unique<DataManager>()),
-	m_vol_loader(std::make_unique<VolumeLoader>()),
 	m_colocalizer(std::make_unique<flrd::Colocalize>()),
 	m_clusterizer(std::make_unique<flrd::Clusterizer>()),
 	//m_conv_vol_mesh(std::make_unique<flrd::ConvVolMeshSw>()),
@@ -320,7 +319,8 @@ Global::Global() :
 	coordinator_(std::make_unique<Coordinator>()),
 	flui_builder_(std::make_unique<FluiBuilder>()),
 	current_objects_(std::make_unique<CurrentObjects>()),
-	project_(std::make_unique<Project>())
+	project_(std::make_unique<Project>()),
+	brick_texture_manager_(std::make_unique<flvr::BrickTextureManager>())
 {
 	Init();
 }
@@ -690,11 +690,6 @@ DataManager& Global::get_data_manager()
 	return *m_data_manager;
 }
 
-VolumeLoader& Global::get_vol_loader()
-{
-	return *m_vol_loader;
-}
-
 flrd::Colocalize& Global::get_colocalizer()
 {
 	return *m_colocalizer;
@@ -811,6 +806,11 @@ flvr::ShaderProgramManager& Global::get_shader_manager()
 flvr::FramebufferStateTracker& Global::get_framebuffer_state_tracker()
 {
 	return *fb_state_tracker_;
+}
+
+flvr::BrickTextureManager& Global::get_brick_texture_manager()
+{
+	return *brick_texture_manager_;
 }
 
 Coordinator& Global::get_coordinator()

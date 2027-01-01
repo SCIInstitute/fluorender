@@ -36,17 +36,16 @@ DEALINGS IN THE SOFTWARE.
 namespace flvr
 {
 	class BrickTextureManager;
+
 	class BrickTextureSource
 	{
 	public:
 		virtual ~BrickTextureSource() = default;
 
-		// Obtain the texture description for a brick component.
 		virtual bool get_desc(
 			const flrd::BrickId& id,
 			TextureDesc& desc) = 0;
 
-		// Upload voxel data to an already-created GPU texture.
 		virtual bool upload(
 			const flrd::BrickId& id,
 			BrickTexture& texture) = 0;
@@ -55,24 +54,21 @@ namespace flvr
 	class BrickTextureLoader
 	{
 	public:
-		BrickTextureLoader(
-			BrickTextureManager& manager,
-			BrickTextureSource& source);
+		BrickTextureLoader() = default;
 
 		std::shared_ptr<BrickTexture> load(
-			const flrd::BrickId& id);
+			const flrd::BrickId& id,
+			BrickTextureSource& source);
 
 		std::shared_ptr<BrickTexture> load_and_bind(
 			const flrd::BrickId& id,
+			BrickTextureSource& source,
 			int texture_unit);
 
 	private:
 		std::shared_ptr<BrickTexture> create_texture(
-			const flrd::BrickId& id);
-
-	private:
-		BrickTextureManager& manager_;
-		BrickTextureSource& source_;
+			const flrd::BrickId& id,
+			BrickTextureSource& source);
 	};
 }
 #endif

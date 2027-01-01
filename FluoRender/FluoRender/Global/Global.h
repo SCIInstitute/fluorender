@@ -51,7 +51,6 @@ class KernelExecutor;
 class Interpolator;
 class MovieMaker;
 class DataManager;
-class VolumeLoader;
 class LookingGlassRenderer;
 class BaseXrRenderer;
 class JVMInitializer;
@@ -95,6 +94,7 @@ namespace flvr
 	class ShaderProgramManager;
 	class FramebufferStateTracker;
 	class FontGlyphManager;
+	class BrickTextureManager;
 }
 
 #define glbin fluo::Global::instance()
@@ -150,6 +150,7 @@ namespace flvr
 #define glbin_font_glyph_manager fluo::Global::instance().get_font_glyph_manager()
 #define glbin_shader_manager fluo::Global::instance().get_shader_manager()
 #define glbin_fb_state_tracker fluo::Global::instance().get_framebuffer_state_tracker()
+#define glbin_brick_texture_manager fluo::Global::instance().get_brick_texture_manager();
 //agents
 #define glbin_coordinator fluo::Global::instance().get_coordinator()
 #define glbin_flui_builder fluo::Global::instance().get_flui_builder()
@@ -245,7 +246,6 @@ namespace fluo
 		Interpolator& get_interpolator();
 		MovieMaker& get_movie_maker();
 		DataManager& get_data_manager();
-		VolumeLoader& get_vol_loader();
 		flrd::Colocalize& get_colocalizer();
 		flrd::Clusterizer& get_clusterizer();
 
@@ -271,6 +271,7 @@ namespace fluo
 		flvr::FontGlyphManager& get_font_glyph_manager();
 		flvr::ShaderProgramManager& get_shader_manager();
 		flvr::FramebufferStateTracker& get_framebuffer_state_tracker();
+		flvr::BrickTextureManager& get_brick_texture_manager();
 
 		//agents
 		Coordinator& get_coordinator();
@@ -330,7 +331,6 @@ namespace fluo
 		std::unique_ptr<Interpolator> m_interpolator;
 		std::unique_ptr<MovieMaker> m_movie_maker;
 		std::unique_ptr<DataManager> m_data_manager;
-		std::unique_ptr<VolumeLoader> m_vol_loader;
 		std::unique_ptr<flrd::Colocalize> m_colocalizer;
 		std::unique_ptr<flrd::Clusterizer> m_clusterizer;
 		std::unique_ptr<flrd::BaseConvVolMesh> m_conv_vol_mesh;
@@ -359,6 +359,8 @@ namespace fluo
 		std::unique_ptr<flvr::ShaderProgramManager> shader_manager_;
 		//fb state tracker
 		std::unique_ptr<flvr::FramebufferStateTracker> fb_state_tracker_;
+		//brick texture manager
+		std::unique_ptr<flvr::BrickTextureManager> brick_texture_manager_;
 
 		//agents
 		std::unique_ptr<Coordinator> coordinator_;

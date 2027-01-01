@@ -30,7 +30,7 @@ DEALINGS IN THE SOFTWARE.
 #include <Global.h>
 #include <Tokens.h>
 #include <RendererFactory.h>
-#include <BrickLoader.h>
+#include <BrickTextureLoader.h>
 #include <VertexArray.h>
 #include <Framebuffer.h>
 
@@ -54,17 +54,8 @@ void SliceRenderer::render()
 	//	load_brick_label(bbs);
 
 	//load texture for brick
-	auto base = glbin_renderer_factory.getOrCreate(gstBrickLoader);
-	auto loader = std::dynamic_pointer_cast<flrd::BrickLoader>(base);
-	if (!loader)
-		return;
-	auto context = std::dynamic_pointer_cast<flrd::BrickLoadContext>(loader->getContext());
-	if (context)
-	{
-		//context->grid = context_->task->getVolumeData()->GetSpatialGrid();
-		//context->box_index = context_->task->getBrickBoxIndex();
-	}
-	loader->render();
+	//data current time
+
 
 	auto& slice_geometry = context_->slice_geometry;
 	if (context_->mode == SliceRenderMode::Filled)
