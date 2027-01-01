@@ -30,7 +30,7 @@ DEALINGS IN THE SOFTWARE.
 
 #include <Size.h>
 
-namespace flvr
+namespace flrd
 {
 	class Brick
 	{
