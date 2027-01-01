@@ -84,7 +84,7 @@ namespace flvr
 
 	struct TextureSpec
 	{
-		TextureType type;
+		TextureType type = TextureType::Tex2D;
 		TextureFormat format;
 
 		bool useMipmap = false;
@@ -207,6 +207,13 @@ namespace flvr
 		void upload_2d(const void* data, int width, int height, int level = 0);
 		void upload_2d_subimage(const void* data,
 			int x, int y, int width, int height, int level = 0);
+
+		void upload_3d(const void* data);
+		void upload_3d_subimage(
+			const void* data,
+			int x, int y, int z,
+			int width, int height, int depth,
+			int level = 0);
 
 	protected:
 		// API-specific helpers (GL for now)

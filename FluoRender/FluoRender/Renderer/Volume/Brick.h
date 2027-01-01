@@ -37,7 +37,7 @@ namespace flrd
 	public:
 		Brick() = default;
 
-		Brick(const Size3D& size)
+		explicit Brick(const Size3D& size)
 			: size_(size)
 		{
 		}

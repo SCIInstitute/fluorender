@@ -32,46 +32,53 @@
 
 using namespace flvr;
 
-std::shared_ptr<BrickTexture>
-BrickTextureManager::acquire(
-	const std::shared_ptr<DataBrick>& brick,
-	CompType comp)
+BrickTextureManager::TexturePtr
+BrickTextureManager::find(
+	const BrickTextureKey& key)
 {
-	BrickTextureKey key{
-		brick->get_id(),
-		comp
-	};
+	auto it = textures_.find(key);
 
-	auto iter = textures_.find(key);
+	if (it == textures_.end())
+		return nullptr;
 
-	if (iter != textures_.end())
-		return iter->second;
-
-	auto texture =
-		std::make_shared<BrickTexture>(
-			build_desc(brick, comp),
-			brick,
-			comp);
-
-	textures_[key] = texture;
-
-	return texture;
+	return it->second;
 }
 
-TextureDesc BrickTextureManager::build_desc(
-	const std::shared_ptr<DataBrick>& brick,
-	CompType comp)
+void BrickTextureManager::insert(
+	const BrickTextureKey& key,
+	TexturePtr texture)
 {
-	TextureDesc desc;
-	desc.spec.type = TextureType::Tex3D;
-	desc.size.width = static_cast<int>(brick->GetWidth());
-	desc.size.height = static_cast<int>(brick->GetHeight());
-	desc.size.depth = static_cast<int>(brick->GetDepth());
-	desc.spec.format = brick->tex_type(comp);
-	desc.spec.minFilter = TexFilter::LinearMipmapLinear;
-	desc.spec.magFilter = TexFilter::Linear;
-	desc.spec.wrapS = TexWrap::ClampToEdge;
-	desc.spec.wrapT = TexWrap::ClampToEdge;
-	desc.spec.wrapR = TexWrap::ClampToEdge;
-	return desc;
+	if (!texture)
+		return;
+
+	if (!(texture->brickId() == key.brick) ||
+		texture->component() != key.comp)
+		return;
+
+	textures_.insert_or_assign(
+		key, std::move(texture));
+}
+
+void BrickTextureManager::release(
+	const BrickTextureKey& key)
+{
+	textures_.erase(key);
+}
+
+void BrickTextureManager::release_volume(
+	flrd::VolumeId volume_id)
+{
+	for (auto it = textures_.begin();
+		it != textures_.end();)
+	{
+		if (it->first.brick.volume_id == volume_id)
+			it = textures_.erase(it);
+		else
+			++it;
+	}
+}
+
+void BrickTextureManager::clear()
+{
+	textures_.clear();
 }

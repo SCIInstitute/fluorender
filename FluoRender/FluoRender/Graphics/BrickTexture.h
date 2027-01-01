@@ -30,7 +30,8 @@
 #define BrickTexture_h
 
 #include <Texture.h>
-#include <memory>
+#include <DataBrick.h>
+#include <cstdint>
 
 namespace flvr
 {
@@ -44,45 +45,47 @@ namespace flvr
 		Label
 	};
 
-	class Brick;
-
 	class BrickTexture : public Texture
 	{
 	public:
 		BrickTexture(
 			const TextureDesc& desc,
-			std::weak_ptr<Brick> brick,
-			CompType comp);
-
-		virtual ~BrickTexture() = default;
-
-		std::shared_ptr<Brick> brick() const
+			const flrd::BrickId& brick_id,
+			CompType comp)
+			: Texture(desc),
+			brick_id_(brick_id),
+			comp_(comp)
 		{
-			return brick_.lock();
 		}
 
-		CompType component() const
+		~BrickTexture() override = default;
+
+		const flrd::BrickId& brickId() const noexcept
+		{
+			return brick_id_;
+		}
+
+		CompType component() const noexcept
 		{
 			return comp_;
 		}
 
-		void mark_used(uint64_t frame)
+		void mark_used(uint64_t frame) noexcept
 		{
 			last_used_frame_ = frame;
 		}
 
-		uint64_t last_used_frame() const
+		uint64_t last_used_frame() const noexcept
 		{
 			return last_used_frame_;
 		}
 
 	private:
-		std::weak_ptr<Brick> brick_;
-		CompType comp_;
+		flrd::BrickId brick_id_;
+		CompType comp_ = CompType::Invalid;
 
 		uint64_t last_used_frame_ = 0;
 	};
-
 }
 
 #endif// BrickTexture_h

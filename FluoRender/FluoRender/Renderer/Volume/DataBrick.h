@@ -30,6 +30,8 @@
 #define DataBrick_h
 
 #include <Brick.h>
+#include <cstdint>
+#include <functional>
 
 namespace flrd
 {
@@ -46,15 +48,50 @@ namespace flrd
 		bool operator==(const BrickId&) const = default;
 	};
 
+	struct BrickIdHash
+	{
+		size_t operator()(const BrickId& id) const noexcept
+		{
+			size_t seed = std::hash<VolumeId>{}(id.volume_id);
+
+			auto combine = [&seed](size_t value)
+				{
+					seed ^= value + static_cast<size_t>(
+						0x9e3779b97f4a7c15ULL)
+						+ (seed << 6) + (seed >> 2);
+				};
+
+			combine(std::hash<LevelIndex>{}(id.level));
+			combine(std::hash<BrickIndex>{}(id.brick));
+
+			return seed;
+		}
+	};
+
 	class DataBrick : public Brick
 	{
 	public:
-		DataBrick(const Size3D& size) :
-			Brick(size) { }
+		DataBrick(
+			const BrickId& id,
+			const Size3D& size)
+			: Brick(size),
+			id_(id)
+		{
+		}
 
-		DataBrick(const Size3D& size,
-			const Size3D& offset) :
-			Brick(size, offset) { }
+		DataBrick(
+			const BrickId& id,
+			const Size3D& size,
+			const Size3D& offset)
+			: Brick(size, offset),
+			id_(id)
+		{
+		}
+
+		const BrickId& getId() const noexcept
+		{
+			return id_;
+		}
 
 	private:
 		BrickId id_;

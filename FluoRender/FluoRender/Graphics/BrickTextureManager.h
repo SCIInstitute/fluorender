@@ -41,49 +41,55 @@ namespace flvr
 
 	struct BrickTextureKey
 	{
-		uint32_t brick_id;
-		CompType comp;
+		flrd::BrickId brick;
+		CompType comp = CompType::Invalid;
 
-		bool operator==(const BrickTextureKey& rhs) const
-		{
-			return brick_id == rhs.brick_id &&
-				comp == rhs.comp;
-		}
+		bool operator==(const BrickTextureKey&) const = default;
 	};
 
 	struct BrickTextureKeyHash
 	{
 		size_t operator()(
-			const BrickTextureKey& k) const
+			const BrickTextureKey& key) const noexcept
 		{
-			return std::hash<uint32_t>()(k.brick_id) ^
-				(std::hash<int>()(
-					static_cast<int>(k.comp)) << 1);
+			size_t seed =
+				flrd::BrickIdHash{}(key.brick);
+
+			size_t value =
+				std::hash<int>{}(
+					static_cast<int>(key.comp));
+
+			seed ^= value +
+				static_cast<size_t>(0x9e3779b97f4a7c15ULL)
+				+ (seed << 6) + (seed >> 2);
+
+			return seed;
 		}
 	};
 
 	class BrickTextureManager
 	{
 	public:
+		using TexturePtr = std::shared_ptr<BrickTexture>;
+
 		static BrickTextureManager& instance();
 
-		std::shared_ptr<BrickTexture>
-			find(
-				uint32_t brick_id,
-				CompType comp);
+		TexturePtr find(
+			const BrickTextureKey& key);
 
-		std::shared_ptr<BrickTexture>
-			acquire(
-				const std::shared_ptr<DataBrick>& brick,
-				CompType comp);
+		void insert(
+			const BrickTextureKey& key,
+			TexturePtr texture);
 
 		void release(
-			uint32_t brick_id,
-			CompType comp);
+			const BrickTextureKey& key);
+
+		void release_volume(
+			flrd::VolumeId volume_id);
 
 		void clear();
 
-		size_t size() const
+		size_t size() const noexcept
 		{
 			return textures_.size();
 		}
@@ -91,14 +97,9 @@ namespace flvr
 	private:
 		BrickTextureManager() = default;
 
-		TextureDesc build_desc(
-			const std::shared_ptr<DataBrick>& brick,
-			CompType comp);
-
-	private:
 		std::unordered_map<
 			BrickTextureKey,
-			std::shared_ptr<BrickTexture>,
+			TexturePtr,
 			BrickTextureKeyHash> textures_;
 	};
 }
