@@ -26,48 +26,53 @@ FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 */
 
-#ifndef BrickLoader_h
-#define BrickLoader_h
+#ifndef BrickTextureLoader_h
+#define BrickTextureLoader_h
 
-#include <BaseRenderer.h>
-#include <Texture.h>
+#include <DataBrick.h>
+#include <BrickTexture.h>
 #include <memory>
 
-namespace flrd
+namespace flvr
 {
-	struct BrickLoadContext : public RenderContext
-	{
-		bool load_data = false;
-		bool load_mask = false;
-		bool load_label = false;
-		flvr::TexFilter filter = flvr::TexFilter::Linear;
-	};
-
-	class BrickLoader : public BaseRenderer
+	class BrickTextureManager;
+	class BrickTextureSource
 	{
 	public:
-		BrickLoader() {}
-		void setContext(const std::shared_ptr<RenderContext>& settings) override {
-			context_ = std::dynamic_pointer_cast<BrickLoadContext>(settings);
-		}
-		std::shared_ptr<RenderContext> getContext() override
-		{
-			return context_;
-		}
-		void render() override;
-		std::string type() const override
-		{
-			return "BrickLoader";
-		}
+		virtual ~BrickTextureSource() = default;
+
+		// Obtain the texture description for a brick component.
+		virtual bool get_desc(
+			const flrd::BrickId& id,
+			TextureDesc& desc) = 0;
+
+		// Upload voxel data to an already-created GPU texture.
+		virtual bool upload(
+			const flrd::BrickId& id,
+			BrickTexture& texture) = 0;
+	};
+
+	class BrickTextureLoader
+	{
+	public:
+		BrickTextureLoader(
+			BrickTextureManager& manager,
+			BrickTextureSource& source);
+
+		std::shared_ptr<BrickTexture> load(
+			const flrd::BrickId& id);
+
+		std::shared_ptr<BrickTexture> load_and_bind(
+			const flrd::BrickId& id,
+			int texture_unit);
 
 	private:
-		std::shared_ptr<BrickLoadContext> context_;
+		std::shared_ptr<BrickTexture> create_texture(
+			const flrd::BrickId& id);
 
 	private:
-		void loadData();
-		void loadMask();
-		void loadLabel();
+		BrickTextureManager& manager_;
+		BrickTextureSource& source_;
 	};
 }
-
 #endif
